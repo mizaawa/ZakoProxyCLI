@@ -1493,6 +1493,9 @@ function KeyForm({
   const [defaultStrategyEnabled, setDefaultStrategyEnabled] = useState(
     relayKey?.default_strategy_enabled ?? false,
   );
+  const [customInstruction, setCustomInstruction] = useState(
+    relayKey?.custom_instruction ?? "",
+  );
   const [profileSearch, setProfileSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -1538,6 +1541,7 @@ function KeyForm({
           enabled,
           strategy_models: selectedModels,
           default_strategy_enabled: defaultStrategyEnabled,
+          custom_instruction: customInstruction,
         },
       );
       reload();
@@ -1655,6 +1659,15 @@ function KeyForm({
             </p>
           </div>
         </fieldset>
+        <Field label="自定义破甲提示词">
+          <textarea
+            value={customInstruction}
+            onChange={(event) => setCustomInstruction(event.target.value)}
+            rows={5}
+            maxLength={32000}
+            placeholder="填写后，此密钥的请求会优先注入这段提示词（置于系统提示最前），覆盖上方勾选的内置策略与默认策略；清空则恢复内置策略。"
+          />
+        </Field>
         <Toggle checked={enabled} onChange={setEnabled} label="启用此密钥" />
       </ModalForm>
     </Modal>

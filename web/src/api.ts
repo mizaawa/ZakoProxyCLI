@@ -173,6 +173,7 @@ export type RelayKey = {
   enabled: boolean;
   profile_ids: string[];
   default_strategy_enabled: boolean;
+  custom_instruction: string;
   prefix: string;
   created_at: number;
   usage: Usage;
