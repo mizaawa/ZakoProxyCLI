@@ -1523,13 +1523,9 @@ function KeyForm({
 
   const [selectedBuiltin, setSelectedBuiltin] = useState("");
   const profilesQuery = useResource<Profile[]>("/profiles");
-  const groupFamilies = new Set(
-    options.map((item) => item.model_family).filter(Boolean),
-  );
-  const builtinProfiles = (profilesQuery.data ?? []).filter(
-    (profile) =>
-      profile.instruction && groupFamilies.has(profile.model_family),
-  );
+  const builtinProfiles = (profilesQuery.data ?? [])
+    .filter((profile) => profile.instruction)
+    .sort((a, b) => a.name.localeCompare(b.name));
   function loadBuiltin(id: string) {
     setSelectedBuiltin(id);
     const profile = builtinProfiles.find((item) => item.id === id);
@@ -1743,7 +1739,7 @@ function KeyForm({
               value={selectedBuiltin}
               onChange={(event) => loadBuiltin(event.target.value)}
             >
-              <option value="">内置提示词（载入查看或改存）…</option>
+              <option value="">内置提示词（全部，载入查看或改存）…</option>
               {builtinProfiles.map((profile) => (
                 <option key={profile.id} value={profile.id}>
                   {profile.name}
