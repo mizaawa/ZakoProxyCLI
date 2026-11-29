@@ -1714,7 +1714,7 @@ function KeyForm({
             value={customInstruction}
             onChange={(event) => setCustomInstruction(event.target.value)}
             rows={5}
-            maxLength={32000}
+            maxLength={100000}
             placeholder="填写后，此密钥的请求会优先注入这段提示词（置于系统提示最前），覆盖上方勾选的内置策略与默认策略；清空则恢复内置策略。"
           />
         </Field>
