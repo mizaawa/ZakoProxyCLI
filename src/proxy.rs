@@ -195,6 +195,7 @@ fn apply_system(body: &mut Value, group: &Group, model: &str) -> Result<(), &'st
     let Some(instruction) = profiles::instruction(group, model) else {
         return Ok(());
     };
+    let instruction = instruction.as_ref();
     let system = match body.get("system") {
         None => json!(instruction),
         Some(Value::String(existing)) if existing.is_empty() => json!(instruction),
@@ -216,6 +217,7 @@ fn apply_instruction(body: &mut Value, group: &Group, model: &str) -> Result<(),
     let Some(instruction) = profiles::instruction(group, model) else {
         return Ok(());
     };
+    let instruction = instruction.as_ref();
     let instructions = match body.get("instructions") {
         None => instruction.to_owned(),
         Some(Value::String(existing)) if existing.is_empty() => instruction.to_owned(),
@@ -234,6 +236,7 @@ fn apply_chat_instruction(
     let Some(instruction) = profiles::instruction(group, model) else {
         return Ok(());
     };
+    let instruction = instruction.as_ref();
     let Some(messages) = body.get_mut("messages").and_then(Value::as_array_mut) else {
         return Err("messages must be an array when a group instruction is applied");
     };
@@ -495,6 +498,7 @@ async fn forward(state: Shared, headers: HeaderMap, body: Value, protocol: &str)
     let policy = Group {
         profile_ids: key.profile_ids.clone(),
         default_strategy_enabled: key.default_strategy_enabled,
+        custom_instruction: key.custom_instruction.clone(),
         ..Default::default()
     };
     let model = body

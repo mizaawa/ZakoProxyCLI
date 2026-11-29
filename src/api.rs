@@ -310,7 +310,6 @@ pub async fn login(
     s.login_attempts.lock().unwrap().remove("admin");
     session_response(&s, &h, &c.username, &c.password_hash)
 }
-
 #[derive(Deserialize)]
 struct TurnstileResponse {
     success: bool,
@@ -798,7 +797,7 @@ pub async fn keys(
         None
     };
     Ok(Json(Value::Array(c.keys.iter().map(|k| {
-        let mut key = json!({"id":k.id,"name":k.name,"group_id":k.group_id,"profile_ids":k.profile_ids,"default_strategy_enabled":k.default_strategy_enabled,"prefix":k.prefix,"enabled":k.enabled,"created_at":k.created_at});
+        let mut key = json!({"id":k.id,"name":k.name,"group_id":k.group_id,"profile_ids":k.profile_ids,"default_strategy_enabled":k.default_strategy_enabled,"custom_instruction":k.custom_instruction,"custom_presets":k.custom_presets,"prefix":k.prefix,"enabled":k.enabled,"created_at":k.created_at});
         if let Some(usage) = &usage {
             key["usage"] = json!(usage.get(&k.id).cloned().unwrap_or_default());
         }
@@ -815,8 +814,33 @@ pub struct KeyInput {
     strategy_models: Option<Vec<String>>,
     #[serde(default, deserialize_with = "explicit_default_strategy")]
     default_strategy_enabled: Option<bool>,
+    #[serde(default)]
+    custom_instruction: Option<String>,
+    #[serde(default)]
+    custom_presets: Option<Vec<crate::store::CustomPreset>>,
     #[serde(default = "key_enabled")]
     enabled: bool,
+}
+fn check_custom_instruction(input: &KeyInput) -> Result<(), ApiError> {
+    if let Some(custom) = &input.custom_instruction {
+        if custom.chars().count() > 100000 {
+            return Err(bad("Custom instruction is too long (max 100000 characters)"));
+        }
+    }
+    if let Some(presets) = &input.custom_presets {
+        if presets.len() > 50 {
+            return Err(bad("Too many custom presets (max 50)"));
+        }
+        for preset in presets {
+            if preset.name.trim().is_empty() || preset.name.chars().count() > 64 {
+                return Err(bad("Preset name must be 1-64 characters"));
+            }
+            if preset.content.chars().count() > 100000 {
+                return Err(bad("Preset content is too long (max 100000 characters)"));
+            }
+        }
+    }
+    Ok(())
 }
 fn key_enabled() -> bool {
     true
@@ -929,6 +953,7 @@ pub async fn create_key(
 ) -> ApiResult<Value> {
     auth(&s, &h)?;
     name(&input.name)?;
+    check_custom_instruction(&input)?;
     let key = token("sk-zako-");
     let mut k = ApiKey {
         id: id(),
@@ -936,6 +961,8 @@ pub async fn create_key(
         group_id: input.group_id.clone(),
         profile_ids: Vec::new(),
         default_strategy_enabled: input.default_strategy_enabled.unwrap_or(false),
+        custom_instruction: input.custom_instruction.clone().unwrap_or_default(),
+        custom_presets: input.custom_presets.clone().unwrap_or_default(),
         hash: digest(&key),
         secret: s.store.seal(&key)?,
         prefix: format!("{}...{}", &key[..15], &key[key.len() - 4..]),
@@ -957,6 +984,7 @@ pub async fn update_key(
 ) -> ApiResult<Value> {
     auth(&s, &h)?;
     name(&input.name)?;
+    check_custom_instruction(&input)?;
     s.store.update(|c| {
         let existing = c
             .keys
@@ -974,6 +1002,12 @@ pub async fn update_key(
         k.profile_ids = selected;
         if let Some(enabled) = input.default_strategy_enabled {
             k.default_strategy_enabled = enabled;
+        }
+        if let Some(custom) = input.custom_instruction {
+            k.custom_instruction = custom;
+        }
+        if let Some(presets) = input.custom_presets {
+            k.custom_presets = presets;
         }
         k.enabled = input.enabled;
         Ok(())

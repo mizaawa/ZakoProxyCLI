@@ -21,7 +21,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { api, copy, errorMessage, number, time, tokenCount } from "./api";
-import type { Account, Group, StrategyModel, ProviderBinding, ProxyTestResult, RelayKey, KeyInfo } from "./api";
+import type { Account, Group, StrategyModel, ProviderBinding, ProxyTestResult, RelayKey, KeyInfo, Profile } from "./api";
 import { selectedStrategyModels, toggleStrategyModel } from "./strategyModels";
 import {
   Badge,
@@ -1493,6 +1493,14 @@ function KeyForm({
   const [defaultStrategyEnabled, setDefaultStrategyEnabled] = useState(
     relayKey?.default_strategy_enabled ?? false,
   );
+  const [customInstruction, setCustomInstruction] = useState(
+    relayKey?.custom_instruction ?? "",
+  );
+  const [customPresets, setCustomPresets] = useState<
+    { name: string; content: string }[]
+  >(relayKey?.custom_presets ?? []);
+  const [presetName, setPresetName] = useState("");
+  const [selectedPreset, setSelectedPreset] = useState("");
   const [profileSearch, setProfileSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -1513,10 +1521,54 @@ function KeyForm({
     if (optionsReady) setModels((current) => selectedStrategyModels(options, current));
   }, [options, optionsReady]);
 
+  const [selectedBuiltin, setSelectedBuiltin] = useState("");
+  const profilesQuery = useResource<Profile[]>("/profiles");
+  const builtinProfiles = (profilesQuery.data ?? [])
+    .filter((profile) => profile.instruction)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  function loadBuiltin(id: string) {
+    setSelectedBuiltin(id);
+    const profile = builtinProfiles.find((item) => item.id === id);
+    if (profile?.instruction) {
+      setCustomInstruction(profile.instruction);
+      setPresetName(profile.name);
+      setSelectedPreset("");
+    }
+  }
+
   function selectGroup(groupId: string) {
     setModels(selectedModels);
     setGroup(groupId);
     setProfileSearch("");
+  }
+
+  function loadPreset(name: string) {
+    setSelectedPreset(name);
+    const preset = customPresets.find((item) => item.name === name);
+    if (preset) {
+      setCustomInstruction(preset.content);
+      setPresetName(preset.name);
+    }
+  }
+  function savePreset() {
+    const name = presetName.trim();
+    if (!name) {
+      setError("请先填写预设名称");
+      return;
+    }
+    setCustomPresets((current) => [
+      ...current.filter((item) => item.name !== name),
+      { name, content: customInstruction },
+    ]);
+    setSelectedPreset(name);
+    setError("");
+  }
+  function deletePreset() {
+    if (!selectedPreset) return;
+    setCustomPresets((current) =>
+      current.filter((item) => item.name !== selectedPreset),
+    );
+    setSelectedPreset("");
   }
 
   async function submit(event: FormEvent) {
@@ -1538,6 +1590,8 @@ function KeyForm({
           enabled,
           strategy_models: selectedModels,
           default_strategy_enabled: defaultStrategyEnabled,
+          custom_instruction: customInstruction,
+          custom_presets: customPresets,
         },
       );
       reload();
@@ -1655,6 +1709,72 @@ function KeyForm({
             </p>
           </div>
         </fieldset>
+        <Field label="自定义破甲提示词">
+          <textarea
+            value={customInstruction}
+            onChange={(event) => setCustomInstruction(event.target.value)}
+            rows={5}
+            maxLength={100000}
+            placeholder="填写后，此密钥的请求会优先注入这段提示词（置于系统提示最前），覆盖上方勾选的内置策略与默认策略；清空则恢复内置策略。"
+          />
+        </Field>
+        <Field label="提示词预设（按名称保存，方便切换）">
+          <div
+            style={{ display: "flex", flexDirection: "column", gap: 8 }}
+          >
+            <select
+              style={{ width: "100%" }}
+              value={selectedPreset}
+              onChange={(event) => loadPreset(event.target.value)}
+            >
+              <option value="">选择已保存的预设…</option>
+              {customPresets.map((preset) => (
+                <option key={preset.name} value={preset.name}>
+                  {preset.name}
+                </option>
+              ))}
+            </select>
+            <select
+              style={{ width: "100%" }}
+              value={selectedBuiltin}
+              onChange={(event) => loadBuiltin(event.target.value)}
+            >
+              <option value="">内置提示词（全部，载入查看或改存）…</option>
+              {builtinProfiles.map((profile) => (
+                <option key={profile.id} value={profile.id}>
+                  {profile.name}
+                </option>
+              ))}
+            </select>
+            <input
+              style={{ width: "100%" }}
+              value={presetName}
+              onChange={(event) => setPresetName(event.target.value)}
+              maxLength={64}
+              placeholder="预设名称，如：冷咖啡改版"
+            />
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                type="button"
+                style={{ flex: 1 }}
+                onClick={savePreset}
+              >
+                保存当前为预设
+              </button>
+              <button
+                type="button"
+                style={{ flex: 1 }}
+                onClick={deletePreset}
+                disabled={!selectedPreset}
+              >
+                删除所选预设
+              </button>
+            </div>
+          </div>
+          <p className="field-hint">
+            选中预设或内置提示词都会把内容载入上方文本框；内置的载入后可直接使用，也可改名另存为自己的预设。点「保存当前为预设」把文本框当前内容按名称存下（同名覆盖）。预设随密钥一起保存，需点弹窗的保存按钮才生效。
+          </p>
+        </Field>
         <Toggle checked={enabled} onChange={setEnabled} label="启用此密钥" />
       </ModalForm>
     </Modal>

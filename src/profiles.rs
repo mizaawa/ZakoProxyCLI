@@ -430,7 +430,10 @@ pub(crate) fn legacy_profile(models: &[String], text: &str) -> Option<&'static P
     all().iter().find(|p| p.id == old.id)
 }
 
-pub fn instruction(group: &Group, model: &str) -> Option<&'static str> {
+pub fn instruction(group: &Group, model: &str) -> Option<Cow<'static, str>> {
+    if !group.custom_instruction.trim().is_empty() {
+        return Some(Cow::Owned(group.custom_instruction.clone()));
+    }
     group
         .profile_ids
         .iter()
@@ -440,18 +443,18 @@ pub fn instruction(group: &Group, model: &str) -> Option<&'static str> {
                     .models
                     .iter()
                     .any(|m| m == model)
-                    .then_some(p.instruction.as_str());
+                    .then_some(Cow::Borrowed(p.instruction.as_str()));
             }
             if let Some((profile, bound_model)) = bound_source(id) {
-                return (bound_model == model).then_some(profile.instruction.as_str());
+                return (bound_model == model).then_some(Cow::Borrowed(profile.instruction.as_str()));
             }
             let (template, bound_model) = bound_template(id)?;
-            (bound_model == model).then(|| template_instruction(template, model))
+            (bound_model == model).then(|| Cow::Borrowed(template_instruction(template, model)))
         })
         .or_else(|| {
             group
                 .default_strategy_enabled
-                .then_some(DEFAULT_INSTRUCTION)
+                .then_some(Cow::Borrowed(DEFAULT_INSTRUCTION))
         })
 }
 
