@@ -153,6 +153,12 @@ fn protocols() -> Vec<String> {
     ]
 }
 #[derive(Clone, Serialize, Deserialize, Default)]
+pub struct CustomPreset {
+    pub name: String,
+    #[serde(default)]
+    pub content: String,
+}
+#[derive(Clone, Serialize, Deserialize)]
 pub struct ApiKey {
     pub id: String,
     pub name: String,
@@ -163,6 +169,8 @@ pub struct ApiKey {
     pub default_strategy_enabled: bool,
     #[serde(default)]
     pub custom_instruction: String,
+    #[serde(default)]
+    pub custom_presets: Vec<CustomPreset>,
     #[serde(default)]
     pub secret: String,
     #[serde(default)]

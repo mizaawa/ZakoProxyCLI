@@ -798,7 +798,7 @@ pub async fn keys(
         None
     };
     Ok(Json(Value::Array(c.keys.iter().map(|k| {
-        let mut key = json!({"id":k.id,"name":k.name,"group_id":k.group_id,"profile_ids":k.profile_ids,"default_strategy_enabled":k.default_strategy_enabled,"custom_instruction":k.custom_instruction,"prefix":k.prefix,"enabled":k.enabled,"created_at":k.created_at});
+        let mut key = json!({"id":k.id,"name":k.name,"group_id":k.group_id,"profile_ids":k.profile_ids,"default_strategy_enabled":k.default_strategy_enabled,"custom_instruction":k.custom_instruction,"custom_presets":k.custom_presets,"prefix":k.prefix,"enabled":k.enabled,"created_at":k.created_at});
         if let Some(usage) = &usage {
             key["usage"] = json!(usage.get(&k.id).cloned().unwrap_or_default());
         }
@@ -817,6 +817,8 @@ pub struct KeyInput {
     default_strategy_enabled: Option<bool>,
     #[serde(default)]
     custom_instruction: Option<String>,
+    #[serde(default)]
+    custom_presets: Option<Vec<crate::store::CustomPreset>>,
     #[serde(default = "key_enabled")]
     enabled: bool,
 }
@@ -824,6 +826,19 @@ fn check_custom_instruction(input: &KeyInput) -> Result<(), ApiError> {
     if let Some(custom) = &input.custom_instruction {
         if custom.chars().count() > 32000 {
             return Err(bad("Custom instruction is too long (max 32000 characters)"));
+        }
+    }
+    if let Some(presets) = &input.custom_presets {
+        if presets.len() > 50 {
+            return Err(bad("Too many custom presets (max 50)"));
+        }
+        for preset in presets {
+            if preset.name.trim().is_empty() || preset.name.chars().count() > 64 {
+                return Err(bad("Preset name must be 1-64 characters"));
+            }
+            if preset.content.chars().count() > 32000 {
+                return Err(bad("Preset content is too long (max 32000 characters)"));
+            }
         }
     }
     Ok(())
@@ -948,6 +963,7 @@ pub async fn create_key(
         profile_ids: Vec::new(),
         default_strategy_enabled: input.default_strategy_enabled.unwrap_or(false),
         custom_instruction: input.custom_instruction.clone().unwrap_or_default(),
+        custom_presets: input.custom_presets.clone().unwrap_or_default(),
         hash: digest(&key),
         secret: s.store.seal(&key)?,
         prefix: format!("{}...{}", &key[..15], &key[key.len() - 4..]),
@@ -990,6 +1006,9 @@ pub async fn update_key(
         }
         if let Some(custom) = input.custom_instruction {
             k.custom_instruction = custom;
+        }
+        if let Some(presets) = input.custom_presets {
+            k.custom_presets = presets;
         }
         k.enabled = input.enabled;
         Ok(())
