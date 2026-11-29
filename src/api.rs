@@ -310,7 +310,6 @@ pub async fn login(
     s.login_attempts.lock().unwrap().remove("admin");
     session_response(&s, &h, &c.username, &c.password_hash)
 }
-
 #[derive(Deserialize)]
 struct TurnstileResponse {
     success: bool,
@@ -824,8 +823,8 @@ pub struct KeyInput {
 }
 fn check_custom_instruction(input: &KeyInput) -> Result<(), ApiError> {
     if let Some(custom) = &input.custom_instruction {
-        if custom.chars().count() > 32000 {
-            return Err(bad("Custom instruction is too long (max 32000 characters)"));
+        if custom.chars().count() > 100000 {
+            return Err(bad("Custom instruction is too long (max 100000 characters)"));
         }
     }
     if let Some(presets) = &input.custom_presets {
@@ -836,8 +835,8 @@ fn check_custom_instruction(input: &KeyInput) -> Result<(), ApiError> {
             if preset.name.trim().is_empty() || preset.name.chars().count() > 64 {
                 return Err(bad("Preset name must be 1-64 characters"));
             }
-            if preset.content.chars().count() > 32000 {
-                return Err(bad("Preset content is too long (max 32000 characters)"));
+            if preset.content.chars().count() > 100000 {
+                return Err(bad("Preset content is too long (max 100000 characters)"));
             }
         }
     }
