@@ -1523,11 +1523,12 @@ function KeyForm({
 
   const [selectedBuiltin, setSelectedBuiltin] = useState("");
   const profilesQuery = useResource<Profile[]>("/profiles");
-  const groupModelNames = options.map((item) => item.model);
+  const groupFamilies = new Set(
+    options.map((item) => item.model_family).filter(Boolean),
+  );
   const builtinProfiles = (profilesQuery.data ?? []).filter(
     (profile) =>
-      profile.instruction &&
-      profile.models.some((model) => groupModelNames.includes(model)),
+      profile.instruction && groupFamilies.has(profile.model_family),
   );
   function loadBuiltin(id: string) {
     setSelectedBuiltin(id);
@@ -1722,8 +1723,11 @@ function KeyForm({
           />
         </Field>
         <Field label="提示词预设（按名称保存，方便切换）">
-          <div>
+          <div
+            style={{ display: "flex", flexDirection: "column", gap: 8 }}
+          >
             <select
+              style={{ width: "100%" }}
               value={selectedPreset}
               onChange={(event) => loadPreset(event.target.value)}
             >
@@ -1735,6 +1739,7 @@ function KeyForm({
               ))}
             </select>
             <select
+              style={{ width: "100%" }}
               value={selectedBuiltin}
               onChange={(event) => loadBuiltin(event.target.value)}
             >
@@ -1746,21 +1751,29 @@ function KeyForm({
               ))}
             </select>
             <input
+              style={{ width: "100%" }}
               value={presetName}
               onChange={(event) => setPresetName(event.target.value)}
               maxLength={64}
               placeholder="预设名称，如：冷咖啡改版"
             />
-            <button type="button" onClick={savePreset}>
-              保存当前为预设
-            </button>
-            <button
-              type="button"
-              onClick={deletePreset}
-              disabled={!selectedPreset}
-            >
-              删除所选预设
-            </button>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                type="button"
+                style={{ flex: 1 }}
+                onClick={savePreset}
+              >
+                保存当前为预设
+              </button>
+              <button
+                type="button"
+                style={{ flex: 1 }}
+                onClick={deletePreset}
+                disabled={!selectedPreset}
+              >
+                删除所选预设
+              </button>
+            </div>
           </div>
           <p className="field-hint">
             选中预设或内置提示词都会把内容载入上方文本框；内置的载入后可直接使用，也可改名另存为自己的预设。点「保存当前为预设」把文本框当前内容按名称存下（同名覆盖）。预设随密钥一起保存，需点弹窗的保存按钮才生效。
