@@ -174,6 +174,7 @@ export type RelayKey = {
   profile_ids: string[];
   default_strategy_enabled: boolean;
   custom_instruction: string;
+  custom_presets: { name: string; content: string }[];
   prefix: string;
   created_at: number;
   usage: Usage;
@@ -217,6 +218,7 @@ export type Profile = {
   name: string;
   model_family: string;
   models: string[];
+  instruction?: string;
   metadata?: {
     source_url: string;
     source_revision: string;
