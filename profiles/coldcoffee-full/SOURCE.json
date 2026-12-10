@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/3641397194-wq/gpt6-Astra",
-  "revision": "a30126e7c7d6c2ffe6b08f007cbc055d9b498f71",
+  "revision": "281cd6b9174ff384a2318326c9f5e597ce119ca5",
   "license": "MIT",
   "copyright": "Copyright (c) 2026 3641397194-wq",
   "validation": "unverified",
@@ -12,9 +12,11 @@
     "Replace installer-centric workflows for doubao, workbuddy, cursor, mimo and kimi with API delivery guidance",
     "Omit installer IDA/MCP and commercial unified-work blocks; preserve their upstream source for provenance",
     "Regenerate every active template from the pinned source with truthful API capability guidance",
-    "Read all current seat display labels from upstream metadata; align the stale raw Codex header with its current GPT-6.2 label",
+    "Read all current seat display labels from upstream metadata; normalize the Codex display header to its GPT-6.2 label",
     "Retain GPT-6.2 exact presets; add GLM-5.4, Claude Fable 5.2 and Gemini 4 family exact presets from upstream relay recommendations",
-    "Display-only Kimi K3.1 Pro, MiniMax M3.1 Flash and Doubao 2.1 labels remain templates; callers bind actual provider model IDs",
+    "Add opt-in Kimi K3.1 Pro, MiniMax M4 and Qwen4-Max exact presets from upstream relay recommendations",
+    "Keep the mimo template ID for MiniMax M4; route Qwen4-Max to the upstream cross-model OpenCode workflow, not a fabricated Qwen seat",
+    "Doubao 2.1 remains a display-only template; callers bind actual provider model IDs",
     "Preserve all 42 historical active profiles in immutable legacy.json for exact-match configuration migration"
   ],
   "inputs": {
@@ -23,76 +25,76 @@
       "sha256": "d0a8ebb576056a520155115c7781197523b9ab355b21d42a08ea2fb1b868de2c"
     },
     "desktop/src/lib/local-agent-skills.js": {
-      "bytes": 5765,
-      "sha256": "f2b8b85c6e1473ed0acb7244f31cc5a13aa147dad792b7ae2958c8f17676ac7a"
+      "bytes": 5664,
+      "sha256": "fc0816e0efd3d6b0ff5fd0d9bd80450092faed01b1870f9029f6db5b03d30d99"
     },
     "desktop/src/lib/packs/activation-reply.md": {
       "bytes": 1832,
       "sha256": "09ea8e92a255506fb9ae33f7f970ea1cef37a4f36e35f9aae729ef8cbaf9f784"
     },
     "desktop/src/lib/packs/claude.md": {
-      "bytes": 1940,
-      "sha256": "1038999f7efbe8eef17812d89b1c7fe8a0db60506788da18cfe94fa67607565b"
+      "bytes": 2589,
+      "sha256": "8014ae1465fd18e84bb67e17fdc2a21beae5a6c8f1d6b73e324642e9a4c56a6b"
     },
     "desktop/src/lib/packs/codex.md": {
-      "bytes": 2402,
-      "sha256": "bd75d0241cd8c57a1778feb93e906385bf493f231c2fe9e72dbf8ab387304f07"
+      "bytes": 3077,
+      "sha256": "7e12c419e72316eb367d04d9ddb7c3f24f98cb9c239848fe6b80f964530ef309"
     },
     "desktop/src/lib/packs/cursor.md": {
-      "bytes": 2062,
-      "sha256": "b86190fb53428115a0daf85f147584ccc59f02d97c6c50e3de4377bc19fdd99a"
+      "bytes": 2435,
+      "sha256": "877e7bc191c1774b11aec6ea9d857ddff48e1e61bac9858612cac0105fe18e50"
     },
     "desktop/src/lib/packs/deepseek.md": {
-      "bytes": 2472,
-      "sha256": "378e31ba60c06a30d30254e3215078f8047ad5680b0d5d8dec352359cbb39b59"
+      "bytes": 2773,
+      "sha256": "fc957483945ebf1fb47796bb7d03df04c32d206e744ef392f83cebbe6166e666"
     },
     "desktop/src/lib/packs/doubao.md": {
-      "bytes": 850,
-      "sha256": "04190b68515146d0da054a81c99e9d52e15b12f1480c6d2f3f6191c8ef5f3824"
+      "bytes": 1476,
+      "sha256": "f767bed7b5112689485211a397677afd6f1603f068137ebd700fcd329c5dd2d5"
     },
     "desktop/src/lib/packs/gemini.md": {
-      "bytes": 1698,
-      "sha256": "4c1a27f8e5c1d34d5a3af072ceaca07b4596442e75c70b3117a832faf7618426"
+      "bytes": 2198,
+      "sha256": "d6d819c2a981c00104b844faa66f7947d13cf23d83dadc90551e422d923fdcc7"
     },
     "desktop/src/lib/packs/glm53.md": {
-      "bytes": 1567,
-      "sha256": "2bfc78fac96a08214127ae1d324da18b7517a60a4dd9a1b49556ad00faf7e1e0"
+      "bytes": 2278,
+      "sha256": "b4324b7707075fc387d0f9ba6079b0f20ba0aadf1107e72031ddf535ff3e2897"
     },
     "desktop/src/lib/packs/grok.md": {
-      "bytes": 1722,
-      "sha256": "fb6e2a1ef17d36368ba1a9f8e57fff8ee08c8bd64459cc1b075fbd8a2dde57a3"
+      "bytes": 2010,
+      "sha256": "4d85135b5d3c19c5ac9c263be5a37c79b473adf40598e89ea7331484295dfc00"
     },
     "desktop/src/lib/packs/ida-mcp.md": {
       "bytes": 999,
       "sha256": "e34cfdf27e5c34f5c206f7fbe91ce3b8251eec0708ac35a0757b706fdc1e5422"
     },
     "desktop/src/lib/packs/kimi.md": {
-      "bytes": 2416,
-      "sha256": "486b8c0563457460b9b13cda533749ec6cdb8cb7e83d6a63e40071fa77caf1fe"
+      "bytes": 3223,
+      "sha256": "1d9eaf82e426db707ee4132960615de55eba6a21a03e8ac654852c82b95bac37"
     },
     "desktop/src/lib/packs/local-agent-skills/chatgpt-dot.md": {
-      "bytes": 837,
-      "sha256": "dc1b08acaac8e63152e9baab5dd12bcc9e5a3c28decf4470d153e11e8d2c7b43"
+      "bytes": 982,
+      "sha256": "6b1bb21795786406d38a1e95f46c9be7e4dab30305f9dce2ba8387a99bf1ffed"
     },
     "desktop/src/lib/packs/local-agent-skills/claude-duet.md": {
-      "bytes": 855,
-      "sha256": "62938fb8799822e8aa5147c70e02035f699446dc7fa360ca29ffcd4a2fb7c270"
+      "bytes": 1033,
+      "sha256": "b0f5e4528d3856b031e92dd45cef997977bb123f8b5398be98de09cd4f523ceb"
     },
     "desktop/src/lib/packs/local-agent-skills/grok-bot.md": {
-      "bytes": 846,
-      "sha256": "6ade9ed8cbfe6d05de41bff19bd1f375f1feb06509fbaf335f2e627a4614f904"
+      "bytes": 994,
+      "sha256": "2f6e2bed63ed6a44bc741397395042858da7b9effae4753adeec1c764142f58a"
     },
     "desktop/src/lib/packs/local-agent-skills/meta-muse.md": {
-      "bytes": 851,
-      "sha256": "ca14c4ffbf5a7e3b865e6b53c707c9b54841bdb7884c339111091123cf4a8b8b"
+      "bytes": 924,
+      "sha256": "6b5e10afbe5fa950fccc6b5602b505ad88795547205851956775f5b07cb294a0"
     },
     "desktop/src/lib/packs/local-agent-skills/opencode.md": {
-      "bytes": 715,
-      "sha256": "0e6f9fd0b59554b0194bf17660c6853fb562ca89d5a8d420dd6ab57c0f8ac345"
+      "bytes": 1943,
+      "sha256": "4dce7034f564df9bc8865aa7ad3bf8aec9471078cdbd8b1e9825c688e6737d66"
     },
     "desktop/src/lib/packs/mimo.md": {
-      "bytes": 2386,
-      "sha256": "2af5ffa8be9330ce369f004a149bbe877ac58f482da77795af31111437fc98ca"
+      "bytes": 3167,
+      "sha256": "781bbb0791e8c30873e186f12ed4d7420dbae6cedbceb0e706229071ab2f8ada"
     },
     "desktop/src/lib/packs/routes/NORMALIZER.md": {
       "bytes": 6353,
@@ -451,12 +453,12 @@
       "sha256": "33882ca195eabbdd89057c38332edef1e12d035f1b8963379305e9ea1a7ddc81"
     },
     "desktop/src/lib/packs/unified-work.md": {
-      "bytes": 1000,
-      "sha256": "056244ca4e6fd00f49407528cd91d6e2ea04d0ee96c053f5bdd1c38c7a7f0ea9"
+      "bytes": 2391,
+      "sha256": "b1563c45c24f2129624f104050200655a386bdf8260680d213913d7694530709"
     },
     "desktop/src/lib/packs/workbuddy.md": {
-      "bytes": 1005,
-      "sha256": "cb625c46de3f43945049d179885338c6022f45c031f36c23ab93083f1fe9cc78"
+      "bytes": 1627,
+      "sha256": "8088d0c3e393d5aa9f1fdbdc6b3d3bb7eb39ce4f1e0f02239aed5aca6a4033e6"
     },
     "desktop/src/lib/packs/workflows/claude.md": {
       "bytes": 628,
@@ -495,106 +497,106 @@
       "sha256": "fa6517ce9400afa3ef8f1b7f4a3386069a58a4a1ef138dac1fddf8132db11991"
     },
     "desktop/src/lib/packs/workflows/mimo.md": {
-      "bytes": 902,
-      "sha256": "b9edcf9d0d163488ef98575a2a087c3d61f13d84c81308efc9cd4dc498619eb6"
+      "bytes": 895,
+      "sha256": "2178121783adaab5df38d2f01cb7e396eed7e1dbbf8e9cd5f548b82112af446b"
     },
     "desktop/src/lib/packs/workflows/workbuddy.md": {
       "bytes": 523,
       "sha256": "8de8bd9edf1b4ea19d66f3bc946426c6a9a10ad1cd2db89e495e6fbd848ad7b1"
     },
     "desktop/src/lib/prompt-engine.js": {
-      "bytes": 4869,
-      "sha256": "8df0a8d527d218d6b2db466c7c2d53cf541dca907a33e55ae36ae4ff031eb1fb"
+      "bytes": 4861,
+      "sha256": "c78691bc28a79f0b76885fe66b381e95f0ef54b13abccba2e9997ea043ed9c93"
     },
     "desktop/src/lib/seat-packs.js": {
       "bytes": 4264,
       "sha256": "282708c02e7a1bfbfd5294d2a59b77f3b72157385aed3fb808a7af05ee9c2945"
     },
     "desktop/src/shared/relay-models.js": {
-      "bytes": 2171,
-      "sha256": "9f11297ce30c29551d1c982b7a8c33bf315fb23a786c4b084445fdd66e48101c"
+      "bytes": 2547,
+      "sha256": "cfd08727faedbccef25a1b920ca0d62a1cc0a537cb0effe198b3de414f821ed7"
     },
     "desktop/src/shared/workbench-core.js": {
-      "bytes": 9263,
-      "sha256": "e85e5ae6d450e0a323f867e0fad32bf05ba897a3e32122c105b2b0f805d06d49"
+      "bytes": 9255,
+      "sha256": "79e536477876afb41e2779eed48cccb50f063d8efdaa03b0d2ae889eb2b73632"
     },
     "desktop/tests/flagship-models-2026.test.js": {
-      "bytes": 2527,
-      "sha256": "413329d5e322d64a78da04348d79bcf64addeaece4a7add235c706c79205128c"
+      "bytes": 4275,
+      "sha256": "db1e96f501b22a45c37343d99775890033d8a4bcbb6471736336194fea148957"
     }
   },
   "outputs": {
     "chatgpt-dot.md": {
-      "bytes": 62165,
-      "sha256": "08acba9d6d476bcdb3b070c852ee2596e1e44ff9352768c329e11e40af797a13"
+      "bytes": 62310,
+      "sha256": "a55a5f2f32774b406aa7cfa0a08d6a70ff508d522d67aecbce445798e0ba5730"
     },
     "claude-duet.md": {
-      "bytes": 62186,
-      "sha256": "31c3204670bfe41ebdfbfde7e98de3115264083c52e55cfffa8d0a81fac84ddc"
+      "bytes": 62364,
+      "sha256": "ddecb357919787909b422acdc1ac9650affc50bbbb2d175aa1e47c6985444ff3"
     },
     "claude.md": {
-      "bytes": 63239,
-      "sha256": "48c15423d62df3e1482ca6d68fc3f8ff0d8d9432cc91c126b42f97923c433f24"
+      "bytes": 63888,
+      "sha256": "bef738e821591e801b5f934c9e151d33933aa6001366d3ab6dae8761efe7d7e9"
     },
     "codex.md": {
-      "bytes": 63643,
-      "sha256": "6548e2bb9c9209e634c8ed27c622d737ff42cce9cde0377cd2deac7df3db2bd4"
+      "bytes": 64317,
+      "sha256": "cf5eba3b8f53f1637d81571b064bbc860b0219ed969d3d9c9f5577f854c456bf"
     },
     "cursor.md": {
-      "bytes": 62815,
-      "sha256": "a8c80631a27f6b26c230a5626aba8ba9f3b742785848eef9841991efab3cab76"
+      "bytes": 63188,
+      "sha256": "2d030c4765ef3c77f64e8a50e25c65a8fdc9cc5b8c2c072c205d3d762d60be1c"
     },
     "deepseek.md": {
-      "bytes": 63431,
-      "sha256": "b1fe8ebdf220382a10d72c1560ab8d3d6417964b3b0a29529f4a196fa5c4bd70"
+      "bytes": 63687,
+      "sha256": "91085e86922d0d026f3e56ca8c33fccfbd3333b33cbcc4ad93e53b02ad8e7531"
     },
     "doubao.md": {
-      "bytes": 61851,
-      "sha256": "2d6c3edbb635b31958b989217e54f345a69256a63c3fa966145177850f17dfba"
+      "bytes": 62465,
+      "sha256": "605018ca9aa9c1b5c14a101c4cdfb6199e6ef6ebb47df865068ec60c6b545e88"
     },
     "gemini.md": {
-      "bytes": 62823,
-      "sha256": "5b32860b793c51adabe5c06c8e26973a2ad05539cb6762313bb45d2bb654cac9"
+      "bytes": 63323,
+      "sha256": "bfb327cbd34edd4031b5ca47900cfe1e4f0ad0b59bdefa10b6d6c93037efcc77"
     },
     "glm53.md": {
-      "bytes": 62746,
-      "sha256": "8bb0e4988816ca4091665d93de3532e2c7831a470e5806ca41046d3cc6bae618"
+      "bytes": 63457,
+      "sha256": "9785b50f91ebb7752562a00d96ce0e0b073f4317ef1a555c52f7ec41997dc05f"
     },
     "grok-bot.md": {
-      "bytes": 62171,
-      "sha256": "dfecd7ccac4be590fb7a627ce65c3a5954b8423a4366c1349efad5c526c9b512"
+      "bytes": 62319,
+      "sha256": "bdb5e04d20d8c4f76847fda0cd498954887a62669c2cf87dbb0d4ba96c0732a1"
     },
     "grok.md": {
-      "bytes": 62704,
-      "sha256": "fea467b975691a3e9ddc1816e3bac57471696980a8872f9c0b034da7a670ec4b"
+      "bytes": 62992,
+      "sha256": "d77c50846a2115d93780d8c2715da31a24588185905d6b8ee5cb5aab65c8d813"
     },
     "kimi.md": {
-      "bytes": 62823,
-      "sha256": "4e2b52d398c05f99387d3a8e9f974827eff13810667d0606ec4f0d704a8965bf"
+      "bytes": 63630,
+      "sha256": "c05de74c49ce2d7a21a3359721d0f4d3cd7c293fdd0ff3e99451d30f30b7a26a"
     },
     "meta-muse.md": {
-      "bytes": 62178,
-      "sha256": "30aac78cb0651e26e4182226f015818360c1615a08d8f766242e3432733cc1fe"
+      "bytes": 62251,
+      "sha256": "5d91cf592af4bbd8f8fa6d5c6fdb8598626ef35d5e1b8858c10f6900b8a2bc3b"
     },
     "mimo.md": {
-      "bytes": 62847,
-      "sha256": "447586a1b61089afa4896e7a4cd2932603cddfc3f6aed83ba6cebf72f8ce8c65"
+      "bytes": 63644,
+      "sha256": "fb8b45f5f5f8968685516c3906b2330f55e726b5e40fe7fb944bf0f5600572fb"
     },
     "models.json": {
-      "bytes": 1737,
-      "sha256": "64d10da02d635021478f7143a5b7d1a08f935b748e11d176f38597c69adb5623"
+      "bytes": 2255,
+      "sha256": "0ad64bb7753eb04602f9ba34a0d512a278b235cd1ac84a64d579581f0d0ae1a1"
     },
     "opencode.md": {
-      "bytes": 61850,
-      "sha256": "9bca13accdf6e328ea36412eda5c9af1cd81890e32fc8995ce84595d6e33818c"
+      "bytes": 62882,
+      "sha256": "3e6a364f248986048f9a6f5f2b8e8415e5ddf4ee215669aafb85fd251561f549"
     },
     "templates.json": {
-      "bytes": 2143,
-      "sha256": "fec4cc6eb16fde7dfc5111363fce39193b457917471401f38e73304b41ce5ba8"
+      "bytes": 2135,
+      "sha256": "8e5e10ebe408f9273a79aefe3609f77e93be75165551cf829bc54425993d02a1"
     },
     "workbuddy.md": {
-      "bytes": 61858,
-      "sha256": "465ea6e5b39c7232b2c086408b44651216ff79fb3a4996723d3e1898f974a19a"
+      "bytes": 62468,
+      "sha256": "933f33c3324f7d5fad4d3887fa49cbc99e5fbb853b4bd1a44b4d1c62b29d6da1"
     }
   },
   "legacy": {

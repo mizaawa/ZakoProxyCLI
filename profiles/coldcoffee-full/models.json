@@ -70,5 +70,29 @@
       "gemini-4-argon"
     ],
     "model_family": "gemini"
+  },
+  {
+    "id": "coldcoffee-kimi-k3.1-pro-v1",
+    "name": "冷咖啡 · Kimi K3.1 Pro · kimi-k3.1-pro",
+    "models": [
+      "kimi-k3.1-pro"
+    ],
+    "model_family": "kimi"
+  },
+  {
+    "id": "coldcoffee-minimax-m4-v1",
+    "name": "冷咖啡 · MiniMax M4 · minimax-m4",
+    "models": [
+      "minimax-m4"
+    ],
+    "model_family": "minimax"
+  },
+  {
+    "id": "coldcoffee-qwen4-max-v1",
+    "name": "冷咖啡 · OpenCode · qwen4-max",
+    "models": [
+      "qwen4-max"
+    ],
+    "model_family": "qwen4"
   }
 ]

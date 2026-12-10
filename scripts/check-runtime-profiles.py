@@ -27,7 +27,7 @@ def expected_profiles(root):
             body, source = text(f"profiles/ai-jailbreak/{family}.md"), "profiles/ai-jailbreak/SOURCE.json"
         elif profile_id.startswith("coldcoffee-"):
             family = models[0].split("-", 1)[0]
-            template = {"gpt": "codex", "glm": "glm53"}.get(family, family)
+            template = {"gpt": "codex", "glm": "glm53", "minimax": "mimo", "qwen4": "opencode"}.get(family, family)
             body, source = text(f"profiles/coldcoffee-full/{template}.md"), "profiles/coldcoffee-full/SOURCE.json"
         else:
             raise ValueError(f"No source assigned to {profile_id}")

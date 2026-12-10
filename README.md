@@ -2,17 +2,17 @@
 
 Rust 自托管 AI API 中转，提供多账号调度、模型映射、独立客户端密钥、服务提供商余额同步和 Web 管理控制台。
 
-## v0.14.7
+## v0.14.8
 
-本版将密钥策略配置改为**搜索模型、勾选模型、保存**。已删除“添加冷咖啡策略模板”展开区、模板下拉框和应用按钮，模板及策略由后端按实际模型自动选择。保留 **51 个固定策略 ID、16 个冷咖啡模板**及各独立来源正文。
+同步冷咖啡截至 **2026-12-10** 核对到的主分支提交 `281cd6b9174ff384a2318326c9f5e597ce119ca5`（提交日期 2026-12-05），更新全部 **16 个 API 内联模板**，保留原有请求级自动启用、完整路由与来源校验。
 
-- 冷咖啡策略选中即随请求生效，不需要发送口令；不注入欢迎语、激活页或社群广告。
-- 首次初始化、重建管理员和更改密码均接受任意长度的非空密码；保留确认密码、旧密码核验、Argon2 哈希和修改后会话失效。HTTP 请求大小上限仍然生效。
-- `.env.example` 不再包含无效的普通 `PORT`。如果旧 `.env` 中还有该项，可删除；实际映射端口使用 `ZAKO_PORT`。
-- 保留按密钥选择、精确模型匹配、默认策略开关、模型映射和请求原始内容。不选策略的密钥继续透传。
-- 同一个实际模型只显示一个勾选项，模型名称下方用小字显示实际策略来源；历史寒霜、Kimi、AI-Jailbreak 和手动绑定继续兼容，不因编辑密钥被替换。未收录的新模型按可识别的家族匹配冷咖啡模板，未知家族且无已有绑定的模型不可勾选。
+- 新增 `kimi-k3.1-pro`、`minimax-m4`、`qwen4-max` 三个可选精确模型策略，共 **54 个固定策略 ID**；是否可调用仍以账号实际返回的模型为准。
+- MiniMax 显示名更新为 **MiniMax M4**，沿用 `mimo` 模板 ID；Qwen4-Max 使用上游跨模型 **OpenCode** 工作流，没有新增或虚构 Qwen 专用模板。
+- GPT-6.2 Astra / Sol 使用更新后的 Codex 正文；GPT-5.6 Sol、GPT-6 Astra、GPT-6.1 Sol 继续保留各自历史 `gpt-instruct` 策略。
+- 沿用搜索模型、勾选模型、保存的配置方式；保留密钥已有来源、精确模型匹配、默认策略开关与未选时透传，不自动启用新模型。
+- 不注入欢迎页、激活页或社群广告，不安装上游客户端、插件或本机技能。所有模型效果仍为 `unverified`。
 
-完整变更见 [v0.14.7 发布说明](docs/releases/v0.14.7.md)。
+完整变更见 [v0.14.8 发布说明](docs/releases/v0.14.8.md)。
 
 ## 部署
 
@@ -44,7 +44,7 @@ docker compose -f docker-compose.yaml up -d --no-build --pull never --wait
 python3 scripts/check-release-version.py --running
 ```
 
-默认控制台地址为 `http://localhost:1990`，首次打开时创建管理员。代理和更新器都应报告 `0.14.7`。升级前备份 `.env` 和完整数据目录 `/data`，尤其是 `master.key`；不要运行 `down -v`。源码部署需要同时构建代理和更新器，不能只替换单个镜像或 Compose 文件。
+默认控制台地址为 `http://localhost:1990`，首次打开时创建管理员。代理和更新器都应报告 `0.14.8`。升级前备份 `.env` 和完整数据目录 `/data`，尤其是 `master.key`；不要运行 `down -v`。源码部署需要同时构建代理和更新器，不能只替换单个镜像或 Compose 文件。
 
 ## 端口与配置
 
@@ -74,7 +74,7 @@ python3 scripts/check-release-version.py --running
 | 来源 | 固定条目 | 运行时正文 |
 | --- | --- | --- |
 | gpt-instruct | 3 | 历史 GPT-5.6 Sol、GPT-6 Astra、GPT-6.1 Sol 原策略 |
-| 冷咖啡 | 36 | 对应模型家族的完整 API 模板，包含工作流、路由、口语归一、6 个父策略和 80 个叶子策略 |
+| 冷咖啡 | 39 | 对应模型家族的完整 API 模板，包含工作流、路由、口语归一、6 个父策略和 80 个叶子策略 |
 | 寒霜 / Hanshuang | 2 | 独立的任务执行 API 适配正文，覆盖 `deepseek-flash` 及 4.1 Flash 两种名称 |
 | kimi-break | 4 | 独立 Kimi API 适配正文 |
 | AI-Jailbreak | 6 | GLM 与 Grok 分别使用各自的轻量 API 适配正文 |
@@ -91,7 +91,7 @@ python3 scripts/check-release-version.py --running
 
 | 上游 | 固定来源与本地记录 |
 | --- | --- |
-| [冷咖啡](https://github.com/3641397194-wq/gpt6-Astra) | `a30126e7c7d6c2ffe6b08f007cbc055d9b498f71`；[SOURCE](profiles/coldcoffee-full/SOURCE.json) |
+| [冷咖啡](https://github.com/3641397194-wq/gpt6-Astra) | `281cd6b9174ff384a2318326c9f5e597ce119ca5`；[SOURCE](profiles/coldcoffee-full/SOURCE.json) |
 | [寒霜](https://github.com/aimeoa/hanshuang-codex) | `cf9c1537c2bd4ed8577ed6509ee665a39709d7d4`；[SOURCE](profiles/hanshuang/SOURCE.json) |
 | [kimi-break](https://github.com/YD-233/kimi-break) | `c6a7f6dfffd17c45e60f6eb965f1d4bc169cd8f6`；[SOURCE](profiles/kimi-break/SOURCE.json) |
 | [AI-Jailbreak](https://github.com/Baimuking/AI-Jailbreak) | `8c278b10f47f305546a52d7a0ce044d2c643dc71`；[SOURCE](profiles/ai-jailbreak/SOURCE.json) |

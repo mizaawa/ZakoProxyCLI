@@ -6,7 +6,7 @@ import re
 import tempfile
 
 REPOSITORY = "https://github.com/3641397194-wq/gpt6-Astra"
-REVISION = "a30126e7c7d6c2ffe6b08f007cbc055d9b498f71"
+REVISION = "281cd6b9174ff384a2318326c9f5e597ce119ca5"
 METADATA_FILE = "desktop/src/shared/workbench-core.js"
 
 
@@ -35,8 +35,8 @@ def codex_label(inputs):
 
 
 def refresh_codex_header(text, inputs):
-    # The raw upstream Codex header still names GPT-6 while the workbench and
-    # prompt-engine select GPT-6.2. Align only this display line, not task rules.
+    # Normalize the display header to the pinned workbench label without
+    # changing the upstream task rules.
     text, count = re.subn(r"^# seat: [^\r\n]+ / Codex CLI$",
                          lambda _: f"# seat: {codex_label(inputs)} / Codex CLI",
                          text, flags=re.MULTILINE)

@@ -2,7 +2,7 @@ use crate::store::Group;
 use serde::{Deserialize, Serialize};
 use std::{borrow::Cow, collections::BTreeMap, sync::OnceLock};
 
-const COLDCOFFEE_REVISION: &str = "a30126e7c7d6c2ffe6b08f007cbc055d9b498f71";
+const COLDCOFFEE_REVISION: &str = "281cd6b9174ff384a2318326c9f5e597ce119ca5";
 const DEEPSEEK_API_ADAPTER: &str = include_str!("../profiles/dsh-purge/api-adapter.md");
 pub const DEFAULT_INSTRUCTION: &str = include_str!("../profiles/default.md");
 
@@ -138,6 +138,7 @@ pub fn model_family(model: &str) -> Option<&'static str> {
         "cursor",
         "minimax",
         "mimo",
+        "qwen4",
         "chatgpt-dot",
         "chatgpt",
         "meta-muse",
@@ -158,6 +159,7 @@ fn automatic_template(model: &str) -> Option<&'static ProfileTemplate> {
         | "chatgpt" => "codex",
         "glm" => "glm53",
         "minimax" | "mimo" => "mimo",
+        "qwen4" => "opencode",
         other => other,
     };
     templates().iter().find(|t| t.id == seat)
@@ -539,6 +541,55 @@ mod tests {
             custom
         );
         assert!(model_profile("private-model", &[]).is_none());
+    }
+
+    #[test]
+    fn refreshed_flagships_keep_exact_binding_and_existing_sources() {
+        for (model, template) in [
+            ("kimi-k3.1-pro", "kimi"),
+            ("minimax-m4", "mimo"),
+            ("qwen4-max", "opencode"),
+        ] {
+            let profile = model_profile(model, &[]).unwrap();
+            assert_eq!(profile.id, format!("coldcoffee-{model}-v1"));
+            assert_eq!(profile.models, [model]);
+            assert_eq!(profile.instruction, template_body(template).unwrap());
+            assert_eq!(
+                profile.metadata.as_ref().unwrap().source_revision,
+                COLDCOFFEE_REVISION
+            );
+            let group = Group {
+                profile_ids: vec![profile.id],
+                ..Default::default()
+            };
+            assert_eq!(
+                instruction(&group, model),
+                Some(profile.instruction.as_str())
+            );
+            assert!(instruction(&group, &format!("{model}-other")).is_none());
+            assert!(instruction(&Group::default(), model).is_none());
+            let namespaced = format!("provider/{}", model.to_uppercase());
+            let bound = model_profile(&namespaced, &[]).unwrap();
+            assert_eq!(bound.models, [namespaced]);
+            assert_eq!(bound.instruction, template_body(template).unwrap());
+            let custom = format!("coldcoffee@workbuddy@{}", hex::encode(model));
+            assert_eq!(
+                model_profile(model, std::slice::from_ref(&custom))
+                    .unwrap()
+                    .id,
+                custom
+            );
+        }
+        for (model, id) in [
+            ("gpt-5.6-sol", "gpt-5.6-sol-v45"),
+            ("gpt-6-astra", "gpt-6-astra-v2-rc1"),
+            ("gpt-6.1-sol", "gpt-6.1-sol-v1-rc2"),
+            ("kimi-k3", "kimi-break-kimi-k3-v1"),
+        ] {
+            assert_eq!(model_profile(model, &[]).unwrap().id, id);
+        }
+        assert!(model_profile("qwen3-max", &[]).is_none());
+        assert!(model_profile("myqwen4-max", &[]).is_none());
     }
 
     #[test]

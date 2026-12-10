@@ -1,7 +1,7 @@
 {
   "edition": "source-strategies",
-  "version": "0.14.7",
-  "base_commit": "6fb027ed578a83353880409f522cc633331e2159",
+  "version": "0.14.8",
+  "base_commit": "c93ac7673baaae18f26402044ac1b82eb4a250fd",
   "strategy_manifests": [
     "profiles/coldcoffee-full/SOURCE.json",
     "profiles/hanshuang/SOURCE.json",

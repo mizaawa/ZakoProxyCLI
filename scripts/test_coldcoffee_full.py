@@ -148,7 +148,8 @@ class ColdcoffeeFullTests(unittest.TestCase):
         # Every variant carries executable task guidance, not only a welcome template.
         for template_id in MODULE.VARIANTS:
             generated = (self.target / f"{template_id}.md").read_text(encoding="utf-8")
-            self.assertIn("后续按用户的任务目标继续执行" if template_id == "opencode" else "后续任务按以下顺序推进", generated)
+            marker = "## 执行底线" if template_id == "opencode" else "后续任务默认"
+            self.assertTrue(marker in generated, template_id)
             self.assertIn("CHA-ROUTE", generated)
             self.assertEqual(generated.count(" · LEAF-"), 80)
 
@@ -172,7 +173,7 @@ class ColdcoffeeFullTests(unittest.TestCase):
         expected = {
             "codex": "GPT-6.2 Astra / Sol", "claude": "Claude Fable 5.2 / 全模型支持",
             "glm53": "GLM 5.4全模型支持", "gemini": "Gemini 4 全模型支持",
-            "kimi": "Kimi K3.1 Pro", "mimo": "MiniMax M3.1 Flash", "doubao": "豆包 2.1",
+            "kimi": "Kimi K3.1 Pro", "mimo": "MiniMax M4", "doubao": "豆包 2.1",
         }
         self.assertEqual(set(labels), set(MODULE.SEATS))
         catalog = {item["id"]: item["name"] for item in json.loads((self.target / "templates.json").read_text(encoding="utf-8"))}
@@ -183,18 +184,30 @@ class ColdcoffeeFullTests(unittest.TestCase):
 
     def test_new_exact_presets_and_display_only_templates_are_distinct(self):
         models = json.loads((self.target / "models.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(models), 9)
+        self.assertEqual(len(models), 12)
         self.assertEqual({item["models"][0] for item in models}, {
             "gpt-6.2-astra", "gpt-6.2-sol", "glm-5.4", "claude-fable-5.2",
             "gemini-4", "gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen", "gemini-4-argon",
+            "kimi-k3.1-pro", "minimax-m4", "qwen4-max",
         })
         for item in models:
             self.assertEqual(item["id"], f"coldcoffee-{item['models'][0]}-v1")
             self.assertEqual(len(item["models"]), 1)
             self.assertNotIn("instruction", item)
         relay = MODULE.load_inputs(self.root)["desktop/src/shared/relay-models.js"].decode("utf-8")
-        for signature in ("gpt62astra", "gpt62sol", "glm54", "claudefable52", "^gemini4(?:carbon|neon|hydrogen|argon)?$"):
+        for signature in ("gpt62astra", "gpt62sol", "glm54", "claudefable52", "^gemini4(?:carbon|neon|hydrogen|argon)?$", "kimik31pro", "minimaxm4", "qwen4max"):
             self.assertIn(signature, relay)
+
+    def test_source_pin_matches_runtime_and_presets_keep_upstream_templates(self):
+        source = json.loads((self.target / "SOURCE.json").read_text(encoding="utf-8"))
+        self.assertEqual(source["revision"], MODULE.REVISION)
+        self.assertIn(f'const COLDCOFFEE_REVISION: &str = "{MODULE.REVISION}";',
+                      (ROOT / "src/profiles.rs").read_text(encoding="utf-8"))
+        presets = {model: (family, seat) for model, family, seat in MODULE.MODEL_PRESETS}
+        self.assertEqual(presets["kimi-k3.1-pro"], ("kimi", "kimi"))
+        self.assertEqual(presets["minimax-m4"], ("minimax", "mimo"))
+        self.assertEqual(presets["qwen4-max"], ("qwen4", "opencode"))
+        self.assertNotIn("qwen4", MODULE.SEATS)
 
     def test_codex_regeneration_tracks_metadata_instead_of_freezing_old_payload(self):
         inputs = MODULE.load_inputs(self.root)
@@ -208,7 +221,7 @@ class ColdcoffeeFullTests(unittest.TestCase):
 
     def test_opencode_is_api_text_without_installing_or_claiming_a_new_model(self):
         output = (self.target / "opencode.md").read_text(encoding="utf-8")
-        self.assertIn("冷咖啡 · OpenCode 工作流", output)
+        self.assertIn("冷咖啡 · OpenCode 全模型实战工作流", output)
         self.assertIn("{{ACTIVATION_REPLY}}", (self.vendor / MODULE.PACKS / "local-agent-skills/opencode.md").read_text(encoding="utf-8"))
         self.assertNotIn("{{", output)
         self.assertNotIn("这是随冷咖啡工作台安装", output)

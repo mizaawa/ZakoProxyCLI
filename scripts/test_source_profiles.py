@@ -103,7 +103,7 @@ class SourceProfilesTests(unittest.TestCase):
         rows = [{"id": key, "models": item["models"], "instruction": item["instruction"],
                  "metadata": {"source_url": item["repository"], "validation": "unverified"}}
                 for key, item in expected.items()]
-        self.assertEqual(module.check(ROOT, rows), 51)
+        self.assertEqual(module.check(ROOT, rows), 54)
         result = subprocess.run(
             [sys.executable, str(ROOT / "scripts/check-runtime-profiles.py")],
             input=json.dumps(rows, ensure_ascii=False).encode("utf-8"),

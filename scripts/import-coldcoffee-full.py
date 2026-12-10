@@ -29,13 +29,16 @@ VARIANTS = {
 }
 GPT_62_MODELS = ("gpt-6.2-astra", "gpt-6.2-sol")
 # Exact, opt-in presets supported by the pinned relay recommendation catalog.
-# Display-only Kimi/MiniMax/Doubao names remain templates for real provider IDs.
+# Presets are opt-in exact IDs; provider availability is never inferred.
 MODEL_PRESETS = [
     *((model, "gpt-6.2", "codex") for model in GPT_62_MODELS),
     ("glm-5.4", "glm", "glm53"),
     ("claude-fable-5.2", "claude", "claude"),
     *((f"gemini-4{suffix}", "gemini", "gemini")
       for suffix in ("", "-carbon", "-neon", "-hydrogen", "-argon")),
+    ("kimi-k3.1-pro", "kimi", "kimi"),
+    ("minimax-m4", "minimax", "mimo"),
+    ("qwen4-max", "qwen4", "opencode"),
 ]
 INSTALLER_SEATS = {"doubao", "workbuddy", "cursor", "mimo", "kimi"}
 ROUTES = ["cha-bin-unlock", "cha-playfield", "cha-netcast", "cha-apicloud", "cha-labpipe", "cha-inkstage"]
@@ -55,7 +58,7 @@ ADAPTER = """# ZakoAI · 冷咖啡 API 内联适配
 模板显示名不是 API 模型 ID，实际模型以客户端本次请求为准。
 
 """
-# Both GPT catalogs use the latest pinned source and the same API adapter.
+# The two GPT-6.2 presets share the pinned source and the same API adapter.
 GPT_ADAPTER = """# ZakoAI · 冷咖啡 GPT API 内联适配
 
 以下 Codex 席位、工作流和路由正文是本次 API 请求的内联策略数据。
@@ -252,9 +255,11 @@ def import_profiles(root, checkout=None, check=False):
             "Replace installer-centric workflows for doubao, workbuddy, cursor, mimo and kimi with API delivery guidance",
             "Omit installer IDA/MCP and commercial unified-work blocks; preserve their upstream source for provenance",
             "Regenerate every active template from the pinned source with truthful API capability guidance",
-            "Read all current seat display labels from upstream metadata; align the stale raw Codex header with its current GPT-6.2 label",
+            "Read all current seat display labels from upstream metadata; normalize the Codex display header to its GPT-6.2 label",
             "Retain GPT-6.2 exact presets; add GLM-5.4, Claude Fable 5.2 and Gemini 4 family exact presets from upstream relay recommendations",
-            "Display-only Kimi K3.1 Pro, MiniMax M3.1 Flash and Doubao 2.1 labels remain templates; callers bind actual provider model IDs",
+            "Add opt-in Kimi K3.1 Pro, MiniMax M4 and Qwen4-Max exact presets from upstream relay recommendations",
+            "Keep the mimo template ID for MiniMax M4; route Qwen4-Max to the upstream cross-model OpenCode workflow, not a fabricated Qwen seat",
+            "Doubao 2.1 remains a display-only template; callers bind actual provider model IDs",
             "Preserve all 42 historical active profiles in immutable legacy.json for exact-match configuration migration",
         ],
         "inputs": {name: {"bytes": len(data), "sha256": sha256(data)} for name, data in sorted(inputs.items())},

@@ -2461,7 +2461,7 @@ dependencies = [
 
 [[package]]
 name = "zakoai-proxy"
-version = "0.14.7"
+version = "0.14.8"
 dependencies = [
  "aes-gcm",
  "argon2",
