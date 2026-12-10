@@ -33,6 +33,8 @@ pub struct Group {
     pub profile_ids: Vec<String>,
     #[serde(default, skip_serializing)]
     pub default_strategy_enabled: bool,
+    #[serde(default, skip_serializing)]
+    pub custom_instruction: String,
     #[serde(default)]
     pub description: String,
 }
@@ -75,6 +77,7 @@ impl From<GroupInput> for Group {
             name: input.name,
             profile_ids,
             default_strategy_enabled: input.default_strategy_enabled,
+            custom_instruction: String::new(),
             description: input.description,
         }
     }
@@ -150,6 +153,12 @@ fn protocols() -> Vec<String> {
     ]
 }
 #[derive(Clone, Serialize, Deserialize, Default)]
+pub struct CustomPreset {
+    pub name: String,
+    #[serde(default)]
+    pub content: String,
+}
+#[derive(Clone, Serialize, Deserialize)]
 pub struct ApiKey {
     pub id: String,
     pub name: String,
@@ -158,6 +167,10 @@ pub struct ApiKey {
     pub profile_ids: Vec<String>,
     #[serde(default)]
     pub default_strategy_enabled: bool,
+    #[serde(default)]
+    pub custom_instruction: String,
+    #[serde(default)]
+    pub custom_presets: Vec<CustomPreset>,
     #[serde(default)]
     pub secret: String,
     #[serde(default)]
