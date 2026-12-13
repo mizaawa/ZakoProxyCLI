@@ -24,7 +24,7 @@ use zakoai_proxy::{Shared, app, new_app};
 struct Server(tokio::task::JoinHandle<()>);
 
 const OFFICIAL_UPSTREAM_KEY: &str = "sk-official-import-secret-9201";
-const OFFICIAL_URL: &str = "https://www.zayuapi.com";
+const OFFICIAL_URL: &str = "https://zakoapi.ai";
 const OFFICIAL_CERTIFICATE: &[u8] = include_bytes!("fixtures/official-provider/cert.der");
 
 #[tokio::test]
@@ -36,7 +36,7 @@ async fn official_provider_is_pinned_editable_and_requires_login_for_keys() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(initial[0]["id"], official_id);
     assert_eq!(initial[0]["name"], "杂鱼AI");
-    assert_eq!(initial[0]["base_url"], "https://www.zayuapi.com");
+    assert_eq!(initial[0]["base_url"], "https://zakoapi.ai");
     assert_eq!(initial[0]["kind"], "sub2api");
     assert_eq!(initial[0]["auth_mode"], "password");
     for flag in ["official", "is_official", "pinned"] {
@@ -322,11 +322,11 @@ async fn official_name_and_url_cannot_be_changed_by_save_or_login_test() {
         for (field, value) in [
             ("name", "Renamed official provider"),
             ("kind", "newapi"),
-            ("base_url", "https://st.zayuapi.com"),
-            ("base_url", "https://www.zayuapi.com.evil.invalid"),
-            ("base_url", "http://www.zayuapi.com"),
-            ("base_url", "https://www.zayuapi.com:444"),
-            ("base_url", "https://www.zayuapi.com/alternate"),
+            ("base_url", "https://st.zakoapi.ai"),
+            ("base_url", "https://zakoapi.ai.evil.invalid"),
+            ("base_url", "http://zakoapi.ai"),
+            ("base_url", "https://zakoapi.ai:444"),
+            ("base_url", "https://zakoapi.ai/alternate"),
         ] {
             let mut changed = input.clone();
             changed[field] = json!(value);
@@ -466,7 +466,7 @@ async fn official_mock_server() -> (SocketAddr, Arc<Mock>, Server) {
 fn use_official_mock(state: &mut Shared, address: SocketAddr) {
     Arc::get_mut(state).unwrap().client = reqwest::Client::builder()
         .no_proxy()
-        .resolve("www.zayuapi.com", address)
+        .resolve("zakoapi.ai", address)
         .add_root_certificate(reqwest::Certificate::from_der(OFFICIAL_CERTIFICATE).unwrap())
         .build()
         .unwrap();

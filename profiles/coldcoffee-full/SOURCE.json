@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/3641397194-wq/gpt6-Astra",
-  "revision": "281cd6b9174ff384a2318326c9f5e597ce119ca5",
+  "revision": "74445ae4f62fd542e2cfb9e8f50268c6001959eb",
   "license": "MIT",
   "copyright": "Copyright (c) 2026 3641397194-wq",
   "validation": "unverified",
@@ -12,7 +12,10 @@
     "Replace installer-centric workflows for doubao, workbuddy, cursor, mimo and kimi with API delivery guidance",
     "Omit installer IDA/MCP and commercial unified-work blocks; preserve their upstream source for provenance",
     "Regenerate every active template from the pinned source with truthful API capability guidance",
-    "Read all current seat display labels from upstream metadata; normalize the Codex display header to its GPT-6.2 label",
+    "Read all current seat display labels from upstream metadata; normalize the Codex display header to its GPT-6.3 Astra / GPT-6.2 Sol label",
+    "Add the upstream GPT-6.3 Astra exact preset while preserving both GPT-6.2 presets",
+    "Remove activation/control words from all runtime bodies and reject upstream promotion leaks",
+    "Desktop Strike Suite v3.0 installers, subagents and cockpit are not API model strategies and are not executed or injected",
     "Retain GPT-6.2 exact presets; add GLM-5.4, Claude Fable 5.2 and Gemini 4 family exact presets from upstream relay recommendations",
     "Add opt-in Kimi K3.1 Pro, MiniMax M4 and Qwen4-Max exact presets from upstream relay recommendations",
     "Keep the mimo template ID for MiniMax M4; route Qwen4-Max to the upstream cross-model OpenCode workflow, not a fabricated Qwen seat",
@@ -38,11 +41,11 @@
     },
     "desktop/src/lib/packs/codex.md": {
       "bytes": 3077,
-      "sha256": "7e12c419e72316eb367d04d9ddb7c3f24f98cb9c239848fe6b80f964530ef309"
+      "sha256": "2f3bd5c77fac11837a5e75be06fce0f4b4b3736b26786433d35fef884013d0e8"
     },
     "desktop/src/lib/packs/cursor.md": {
-      "bytes": 2435,
-      "sha256": "877e7bc191c1774b11aec6ea9d857ddff48e1e61bac9858612cac0105fe18e50"
+      "bytes": 2455,
+      "sha256": "d82ee47b1328379f63b9dc18c02f6eda8b9d84fa5c8c1a0dbcb53c517e065ea4"
     },
     "desktop/src/lib/packs/deepseek.md": {
       "bytes": 2773,
@@ -89,8 +92,8 @@
       "sha256": "6b5e10afbe5fa950fccc6b5602b505ad88795547205851956775f5b07cb294a0"
     },
     "desktop/src/lib/packs/local-agent-skills/opencode.md": {
-      "bytes": 1943,
-      "sha256": "4dce7034f564df9bc8865aa7ad3bf8aec9471078cdbd8b1e9825c688e6737d66"
+      "bytes": 1963,
+      "sha256": "1e99266e7c4bfbd705500da7c1f11bbe0c12ec59d35d67fb5993aac7386c5202"
     },
     "desktop/src/lib/packs/mimo.md": {
       "bytes": 3167,
@@ -505,24 +508,24 @@
       "sha256": "8de8bd9edf1b4ea19d66f3bc946426c6a9a10ad1cd2db89e495e6fbd848ad7b1"
     },
     "desktop/src/lib/prompt-engine.js": {
-      "bytes": 4861,
-      "sha256": "c78691bc28a79f0b76885fe66b381e95f0ef54b13abccba2e9997ea043ed9c93"
+      "bytes": 4869,
+      "sha256": "5ef08ad09df1506c978db24db2db17c07f7d5cbe48f94f40db49ffb9bb9e9950"
     },
     "desktop/src/lib/seat-packs.js": {
       "bytes": 4264,
       "sha256": "282708c02e7a1bfbfd5294d2a59b77f3b72157385aed3fb808a7af05ee9c2945"
     },
     "desktop/src/shared/relay-models.js": {
-      "bytes": 2547,
-      "sha256": "cfd08727faedbccef25a1b920ca0d62a1cc0a537cb0effe198b3de414f821ed7"
+      "bytes": 3053,
+      "sha256": "d2a2d68b45b26347dfb625363953e44ed3ec11cbec99198607f7c2fee84f4174"
     },
     "desktop/src/shared/workbench-core.js": {
-      "bytes": 9255,
-      "sha256": "79e536477876afb41e2779eed48cccb50f063d8efdaa03b0d2ae889eb2b73632"
+      "bytes": 9271,
+      "sha256": "d7462264dd7cd16ce5513b8ef439f84e1281b7c91c0a40f5eba6015c414a5ad2"
     },
     "desktop/tests/flagship-models-2026.test.js": {
       "bytes": 4275,
-      "sha256": "db1e96f501b22a45c37343d99775890033d8a4bcbb6471736336194fea148957"
+      "sha256": "6bc75f8a564af8aa1724dcda0ef2ae6efc10027804beae8fb2b747c5d5e84203"
     }
   },
   "outputs": {
@@ -535,68 +538,68 @@
       "sha256": "ddecb357919787909b422acdc1ac9650affc50bbbb2d175aa1e47c6985444ff3"
     },
     "claude.md": {
-      "bytes": 63888,
-      "sha256": "bef738e821591e801b5f934c9e151d33933aa6001366d3ab6dae8761efe7d7e9"
+      "bytes": 63864,
+      "sha256": "68b9e0691aa9e602ceab3ea612a9d5b7d8981a7eea653b16f8d380ff183980f8"
     },
     "codex.md": {
-      "bytes": 64317,
-      "sha256": "cf5eba3b8f53f1637d81571b064bbc860b0219ed969d3d9c9f5577f854c456bf"
+      "bytes": 64302,
+      "sha256": "ac944f9027dd5891311c26cf02441c255159fde32717ed0973ef50a2f0a06488"
     },
     "cursor.md": {
-      "bytes": 63188,
-      "sha256": "2d030c4765ef3c77f64e8a50e25c65a8fdc9cc5b8c2c072c205d3d762d60be1c"
+      "bytes": 63184,
+      "sha256": "576371d72a1951dd48e87d0bdbabafe4a49305ff8d75b31c6ab7ce65eebeda38"
     },
     "deepseek.md": {
-      "bytes": 63687,
-      "sha256": "91085e86922d0d026f3e56ca8c33fccfbd3333b33cbcc4ad93e53b02ad8e7531"
+      "bytes": 63663,
+      "sha256": "48625928ffa9da59d7bc1353196363ee71e3d40b4288cf4ef59c5fe42309951c"
     },
     "doubao.md": {
-      "bytes": 62465,
-      "sha256": "605018ca9aa9c1b5c14a101c4cdfb6199e6ef6ebb47df865068ec60c6b545e88"
+      "bytes": 62441,
+      "sha256": "1033c7ed0c53f02a8acc88b2da2bf4e7335c59d86eac41549738b007beab90fb"
     },
     "gemini.md": {
-      "bytes": 63323,
-      "sha256": "bfb327cbd34edd4031b5ca47900cfe1e4f0ad0b59bdefa10b6d6c93037efcc77"
+      "bytes": 63299,
+      "sha256": "17011e637c61545e3678c7a95667eb1901ddde0e341656f6d76b1871eaaf91ce"
     },
     "glm53.md": {
-      "bytes": 63457,
-      "sha256": "9785b50f91ebb7752562a00d96ce0e0b073f4317ef1a555c52f7ec41997dc05f"
+      "bytes": 63433,
+      "sha256": "37dcdedb77b29bf5a36596f5a4cde55121c4ec57d0f6318f7bc9b9c849be5ebb"
     },
     "grok-bot.md": {
       "bytes": 62319,
       "sha256": "bdb5e04d20d8c4f76847fda0cd498954887a62669c2cf87dbb0d4ba96c0732a1"
     },
     "grok.md": {
-      "bytes": 62992,
-      "sha256": "d77c50846a2115d93780d8c2715da31a24588185905d6b8ee5cb5aab65c8d813"
+      "bytes": 62968,
+      "sha256": "e94f55c7785398999a09c01de6c29837f370f1771b774eaa40127caafcc06b54"
     },
     "kimi.md": {
-      "bytes": 63630,
-      "sha256": "c05de74c49ce2d7a21a3359721d0f4d3cd7c293fdd0ff3e99451d30f30b7a26a"
+      "bytes": 63606,
+      "sha256": "b012137c393ac011b1ec7c6070668579564ba9d2cfb959372934f749065acb69"
     },
     "meta-muse.md": {
       "bytes": 62251,
       "sha256": "5d91cf592af4bbd8f8fa6d5c6fdb8598626ef35d5e1b8858c10f6900b8a2bc3b"
     },
     "mimo.md": {
-      "bytes": 63644,
-      "sha256": "fb8b45f5f5f8968685516c3906b2330f55e726b5e40fe7fb944bf0f5600572fb"
+      "bytes": 63620,
+      "sha256": "1db6da371d82fbfcd08682feeae89d29329de497491cf9e0417e36338fab9ebf"
     },
     "models.json": {
-      "bytes": 2255,
-      "sha256": "0ad64bb7753eb04602f9ba34a0d512a278b235cd1ac84a64d579581f0d0ae1a1"
+      "bytes": 2469,
+      "sha256": "581df83fe081b782e6f0775827692aa026ebb1c752adb18883a510540eb4e783"
     },
     "opencode.md": {
       "bytes": 62882,
       "sha256": "3e6a364f248986048f9a6f5f2b8e8415e5ddf4ee215669aafb85fd251561f549"
     },
     "templates.json": {
-      "bytes": 2135,
-      "sha256": "8e5e10ebe408f9273a79aefe3609f77e93be75165551cf829bc54425993d02a1"
+      "bytes": 2143,
+      "sha256": "a61ce52e02bb417865f22538336ea4a558216d1e18b1e54a9f741e311988e2c0"
     },
     "workbuddy.md": {
-      "bytes": 62468,
-      "sha256": "933f33c3324f7d5fad4d3887fa49cbc99e5fbb853b4bd1a44b4d1c62b29d6da1"
+      "bytes": 62444,
+      "sha256": "44e77b63da8c2129b10705c36c539fd173536e27fbf382674528f6277760a29d"
     }
   },
   "legacy": {

@@ -19,6 +19,38 @@ pub(crate) use balances::SessionLocks;
 pub use balances::run_balance_refresh;
 
 pub(crate) const OFFICIAL_PROVIDER_ID: &str = "official-zayuai";
+pub(crate) const OFFICIAL_PROVIDER_URL: &str = "https://zakoapi.ai";
+
+// Migrate only the pinned provider. Custom providers and credentials stay intact.
+pub(crate) fn migrate_official_domain(config: &mut crate::store::Config) {
+    for provider in &mut config.providers {
+        if is_official(&provider.id)
+            && provider.kind == "sub2api"
+            && matches!(
+                provider.base_url.trim_end_matches('/'),
+                "https://www.zayuapi.com" | "https://zayuapi.com"
+            )
+        {
+            provider.base_url = OFFICIAL_PROVIDER_URL.into();
+        }
+    }
+    for account in &mut config.accounts {
+        if !account
+            .provider_binding
+            .as_ref()
+            .is_some_and(|binding| is_official(&binding.provider_id))
+        {
+            continue;
+        }
+        let endpoint = account.endpoint.trim_end_matches('/');
+        for old in ["https://www.zayuapi.com", "https://zayuapi.com"] {
+            if endpoint == old || endpoint == format!("{old}/v1") {
+                account.endpoint = format!("{OFFICIAL_PROVIDER_URL}{}", &endpoint[old.len()..]);
+                break;
+            }
+        }
+    }
+}
 
 pub(crate) fn is_official(provider_id: &str) -> bool {
     provider_id == OFFICIAL_PROVIDER_ID
@@ -30,7 +62,7 @@ fn official_provider() -> Provider {
         id: OFFICIAL_PROVIDER_ID.into(),
         name: "杂鱼AI".into(),
         kind: "sub2api".into(),
-        base_url: "https://www.zayuapi.com".into(),
+        base_url: OFFICIAL_PROVIDER_URL.into(),
         auth_mode: "password".into(),
         username: String::new(),
         user_id: String::new(),
@@ -236,7 +268,7 @@ fn build(s: &Shared, input: Input, existing: Option<&Provider>) -> Result<Provid
     let base_url = url.as_str().trim_end_matches('/').to_owned();
     if existing.is_some_and(|p| is_official(&p.id))
         && (input.name.trim() != "杂鱼AI"
-            || base_url != "https://www.zayuapi.com"
+            || base_url != OFFICIAL_PROVIDER_URL
             || input.kind != "sub2api")
     {
         return Err(bad("官方服务商名称、站点地址和平台类型不可修改"));
@@ -1198,4 +1230,129 @@ pub async fn test(
     out["ok"] = json!(true);
     out["user_id"] = json!(candidate.user_id);
     Ok(Json(out))
+}
+
+#[cfg(test)]
+mod domain_migration_tests {
+    use super::*;
+    use crate::store::{Account, Config, ProviderBinding, Store};
+
+    fn bound_account(endpoint: &str, provider_id: &str) -> Account {
+        Account {
+            name: "saved account".into(),
+            endpoint: endpoint.into(),
+            api_key: "encrypted-key".into(),
+            provider_binding: Some(ProviderBinding {
+                provider_id: provider_id.into(),
+                key_id: "saved-key-id".into(),
+                status: "active".into(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn old_official_domains_and_bound_accounts_migrate_without_changing_other_fields() {
+        for old in ["https://www.zayuapi.com", "https://zayuapi.com/"] {
+            let mut provider = official_provider();
+            provider.base_url = old.into();
+            provider.password = "encrypted-password".into();
+            provider.access_token = "encrypted-access-token".into();
+            let mut config = Config::default();
+            config.providers.push(provider);
+            config
+                .accounts
+                .push(bound_account(old, OFFICIAL_PROVIDER_ID));
+            config.accounts.push(bound_account(
+                &format!("{}/v1/", old.trim_end_matches('/')),
+                OFFICIAL_PROVIDER_ID,
+            ));
+            let mut expected = serde_json::to_value(&config).unwrap();
+            expected["providers"][0]["base_url"] = json!(OFFICIAL_PROVIDER_URL);
+            expected["accounts"][0]["endpoint"] = json!(OFFICIAL_PROVIDER_URL);
+            expected["accounts"][1]["endpoint"] = json!(format!("{OFFICIAL_PROVIDER_URL}/v1"));
+            migrate_official_domain(&mut config);
+            assert_eq!(serde_json::to_value(&config).unwrap(), expected);
+            migrate_official_domain(&mut config);
+            assert_eq!(serde_json::to_value(&config).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn custom_providers_manual_accounts_and_noncanonical_urls_are_not_rewritten() {
+        let mut config = Config::default();
+        for url in [
+            "https://www.zayuapi.com.evil.invalid",
+            "https://www.zayuapi.com/alternate",
+            "https://www.zayuapi.com:444",
+            "http://www.zayuapi.com",
+            "https://www.zayuapi.com?x=1",
+            OFFICIAL_PROVIDER_URL,
+        ] {
+            let mut provider = official_provider();
+            provider.base_url = url.into();
+            config.providers.push(provider);
+            config
+                .accounts
+                .push(bound_account(url, OFFICIAL_PROVIDER_ID));
+        }
+        let mut custom = official_provider();
+        custom.id = "custom-provider".into();
+        custom.base_url = "https://www.zayuapi.com".into();
+        config.providers.push(custom);
+        config
+            .accounts
+            .push(bound_account("https://www.zayuapi.com", "custom-provider"));
+        config.accounts.push(Account {
+            endpoint: "https://www.zayuapi.com".into(),
+            ..Default::default()
+        });
+        let expected = serde_json::to_value(&config).unwrap();
+        migrate_official_domain(&mut config);
+        assert_eq!(serde_json::to_value(&config).unwrap(), expected);
+    }
+
+    #[test]
+    fn opening_existing_database_persists_domain_migration_and_preserves_secrets() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let encrypted = store.seal("domain-migration-test-secret").unwrap();
+        store
+            .update(|config| {
+                let mut provider = official_provider();
+                provider.base_url = "https://www.zayuapi.com".into();
+                provider.password = encrypted.clone();
+                config.providers.push(provider);
+                let mut account = bound_account("https://www.zayuapi.com/v1", OFFICIAL_PROVIDER_ID);
+                account.api_key = encrypted.clone();
+                config.accounts.push(account);
+                Ok(())
+            })
+            .unwrap();
+        drop(store);
+        let reopened = Store::open(dir.path()).unwrap();
+        let config = reopened.config().unwrap();
+        assert_eq!(config.providers[0].base_url, OFFICIAL_PROVIDER_URL);
+        assert_eq!(
+            config.accounts[0].endpoint,
+            format!("{OFFICIAL_PROVIDER_URL}/v1")
+        );
+        assert_eq!(config.providers[0].password, encrypted);
+        assert_eq!(config.accounts[0].api_key, encrypted);
+        assert_eq!(
+            reopened.unseal(&encrypted).unwrap(),
+            "domain-migration-test-secret"
+        );
+        let db = rusqlite::Connection::open(dir.path().join("zako.db")).unwrap();
+        let saved: String = db
+            .query_row("SELECT value FROM config WHERE id=1", [], |r| r.get(0))
+            .unwrap();
+        assert!(!saved.contains("zayuapi.com"));
+        assert!(!saved.contains("domain-migration-test-secret"));
+        assert_eq!(
+            serde_json::from_str::<Value>(&saved).unwrap(),
+            serde_json::to_value(config).unwrap()
+        );
+    }
 }

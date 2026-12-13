@@ -307,6 +307,7 @@ fn read_config(db: &Connection) -> Result<Config> {
         .transpose()?
         .unwrap_or_default();
     migrate_key_strategies(&mut config, raw.as_ref().unwrap_or(&Value::Null));
+    crate::providers::migrate_official_domain(&mut config);
     Ok(config)
 }
 fn write_config(db: &Connection, config: &Config) -> Result<()> {

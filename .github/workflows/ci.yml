@@ -138,9 +138,12 @@ jobs:
           set -euo pipefail
           image="${IMAGE_NAME,,}"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
           docker tag zakoai-proxy:ci "${image}:${GITHUB_SHA}"
+          docker tag zakoai-proxy:ci "${image}:${version}"
           docker tag zakoai-proxy:ci "${image}:latest"
           docker push "${image}:${GITHUB_SHA}"
+          docker push "${image}:${version}"
           docker push "${image}:latest"
       - name: Container diagnostics and cleanup
         if: always()

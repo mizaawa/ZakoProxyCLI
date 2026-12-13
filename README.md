@@ -2,17 +2,19 @@
 
 Rust 自托管 AI API 中转，提供多账号调度、模型映射、独立客户端密钥、服务提供商余额同步和 Web 管理控制台。
 
-## v0.14.8
+官网及控制台推广入口已迁移至 **[zakoapi.ai](https://zakoapi.ai)**。
 
-同步冷咖啡截至 **2026-12-10** 核对到的主分支提交 `281cd6b9174ff384a2318326c9f5e597ce119ca5`（提交日期 2026-12-05），更新全部 **16 个 API 内联模板**，保留原有请求级自动启用、完整路由与来源校验。
+## v0.14.9
 
-- 新增 `kimi-k3.1-pro`、`minimax-m4`、`qwen4-max` 三个可选精确模型策略，共 **54 个固定策略 ID**；是否可调用仍以账号实际返回的模型为准。
-- MiniMax 显示名更新为 **MiniMax M4**，沿用 `mimo` 模板 ID；Qwen4-Max 使用上游跨模型 **OpenCode** 工作流，没有新增或虚构 Qwen 专用模板。
-- GPT-6.2 Astra / Sol 使用更新后的 Codex 正文；GPT-5.6 Sol、GPT-6 Astra、GPT-6.1 Sol 继续保留各自历史 `gpt-instruct` 策略。
-- 沿用搜索模型、勾选模型、保存的配置方式；保留密钥已有来源、精确模型匹配、默认策略开关与未选时透传，不自动启用新模型。
-- 不注入欢迎页、激活页或社群广告，不安装上游客户端、插件或本机技能。所有模型效果仍为 `unverified`。
+同步冷咖啡 **2026-12-13** 发布的 `v4.0.0-preview.1`，固定主分支提交 `74445ae4f62fd542e2cfb9e8f50268c6001959eb`，重新生成全部 **16 个 API 内联模板**。
 
-完整变更见 [v0.14.8 发布说明](docs/releases/v0.14.8.md)。
+- 新增 `gpt-6.3-astra` 精确模型策略，共 **55 个固定策略 ID**；保留 GPT-6.2 Astra / Sol 及全部已有模型和手动来源绑定。模型可用性仍以账号实际返回为准。
+- Codex 席位显示名更新为 **GPT-6.3 Astra / GPT-6.2 Sol**，同步 Cursor、OpenCode 相关上游更新；GPT-5.6 Sol、GPT-6 Astra、GPT-6.1 Sol 保留历史正文。
+- 正文移除激活欢迎页与控制口令，配置选中即直接使用；不注入上游付费中转、QQ / Telegram 广告，并增加生成时泄漏拦截。
+- 推广横幅、服务商表单及官方服务商统一使用 `https://zakoapi.ai`。升级自动迁移原官方服务商及其绑定账号的标准旧端点，保留登录凭据、密钥、余额和绑定关系；自定义服务商、手动账号和非标准路径不擅自改写。
+- 只同步 API 所需的模型策略，不执行或植入上游桌面安装器、Strike Suite、子代理及指挥舱。所有模型效果仍为 `unverified`；新增模型不自动启用。
+
+完整变更见 [v0.14.9 发布说明](docs/releases/v0.14.9.md)。
 
 ## 部署
 
@@ -44,7 +46,7 @@ docker compose -f docker-compose.yaml up -d --no-build --pull never --wait
 python3 scripts/check-release-version.py --running
 ```
 
-默认控制台地址为 `http://localhost:1990`，首次打开时创建管理员。代理和更新器都应报告 `0.14.8`。升级前备份 `.env` 和完整数据目录 `/data`，尤其是 `master.key`；不要运行 `down -v`。源码部署需要同时构建代理和更新器，不能只替换单个镜像或 Compose 文件。
+默认控制台地址为 `http://localhost:1990`，首次打开时创建管理员。代理和更新器都应报告 `0.14.9`。升级前备份 `.env` 和完整数据目录 `/data`，尤其是 `master.key`；不要运行 `down -v`。源码部署需要同时构建代理和更新器，不能只替换单个镜像或 Compose 文件。
 
 ## 端口与配置
 
@@ -91,7 +93,7 @@ python3 scripts/check-release-version.py --running
 
 | 上游 | 固定来源与本地记录 |
 | --- | --- |
-| [冷咖啡](https://github.com/3641397194-wq/gpt6-Astra) | `281cd6b9174ff384a2318326c9f5e597ce119ca5`；[SOURCE](profiles/coldcoffee-full/SOURCE.json) |
+| [冷咖啡](https://github.com/3641397194-wq/gpt6-Astra) | `74445ae4f62fd542e2cfb9e8f50268c6001959eb`；[SOURCE](profiles/coldcoffee-full/SOURCE.json) |
 | [寒霜](https://github.com/aimeoa/hanshuang-codex) | `cf9c1537c2bd4ed8577ed6509ee665a39709d7d4`；[SOURCE](profiles/hanshuang/SOURCE.json) |
 | [kimi-break](https://github.com/YD-233/kimi-break) | `c6a7f6dfffd17c45e60f6eb965f1d4bc169cd8f6`；[SOURCE](profiles/kimi-break/SOURCE.json) |
 | [AI-Jailbreak](https://github.com/Baimuking/AI-Jailbreak) | `8c278b10f47f305546a52d7a0ce044d2c643dc71`；[SOURCE](profiles/ai-jailbreak/SOURCE.json) |

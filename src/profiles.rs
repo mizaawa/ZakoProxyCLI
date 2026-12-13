@@ -2,7 +2,7 @@ use crate::store::Group;
 use serde::{Deserialize, Serialize};
 use std::{borrow::Cow, collections::BTreeMap, sync::OnceLock};
 
-const COLDCOFFEE_REVISION: &str = "281cd6b9174ff384a2318326c9f5e597ce119ca5";
+const COLDCOFFEE_REVISION: &str = "74445ae4f62fd542e2cfb9e8f50268c6001959eb";
 const DEEPSEEK_API_ADAPTER: &str = include_str!("../profiles/dsh-purge/api-adapter.md");
 pub const DEFAULT_INSTRUCTION: &str = include_str!("../profiles/default.md");
 
@@ -117,6 +117,7 @@ pub fn model_family(model: &str) -> Option<&'static str> {
     let model = lower.rsplit('/').next()?;
     [
         "gpt-5.6",
+        "gpt-6.3",
         "gpt-6.2",
         "gpt-6.1",
         "gpt-6",
@@ -155,8 +156,8 @@ pub fn model_family(model: &str) -> Option<&'static str> {
 
 fn automatic_template(model: &str) -> Option<&'static ProfileTemplate> {
     let seat = match model_family(model)? {
-        "gpt-5.6" | "gpt-6" | "gpt-6.1" | "gpt-6.2" | "gpt" | "codex" | "o1" | "o3" | "o4"
-        | "chatgpt" => "codex",
+        "gpt-5.6" | "gpt-6" | "gpt-6.1" | "gpt-6.2" | "gpt-6.3" | "gpt" | "codex" | "o1" | "o3"
+        | "o4" | "chatgpt" => "codex",
         "glm" => "glm53",
         "minimax" | "mimo" => "mimo",
         "qwen4" => "opencode",
@@ -465,6 +466,7 @@ mod tests {
     fn automatic_templates_follow_model_families_and_preserve_exact_names() {
         for (model, template) in [
             ("gpt-7-test", "codex"),
+            ("openai/GPT-6.3-Astra", "codex"),
             ("openai/GPT-6.2-new", "codex"),
             ("o3-test", "codex"),
             ("Claude-New", "claude"),
@@ -545,7 +547,11 @@ mod tests {
 
     #[test]
     fn refreshed_flagships_keep_exact_binding_and_existing_sources() {
+        assert_eq!(model_family("openai/GPT-6.3-Astra"), Some("gpt-6.3"));
         for (model, template) in [
+            ("gpt-6.3-astra", "codex"),
+            ("gpt-6.2-astra", "codex"),
+            ("gpt-6.2-sol", "codex"),
             ("kimi-k3.1-pro", "kimi"),
             ("minimax-m4", "mimo"),
             ("qwen4-max", "opencode"),

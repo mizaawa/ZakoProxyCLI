@@ -1,7 +1,15 @@
 [
   {
+    "id": "coldcoffee-gpt-6.3-astra-v1",
+    "name": "冷咖啡 · GPT-6.3 Astra / GPT-6.2 Sol · gpt-6.3-astra",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "model_family": "gpt-6.3"
+  },
+  {
     "id": "coldcoffee-gpt-6.2-astra-v1",
-    "name": "冷咖啡 · GPT-6.2 Astra / Sol · gpt-6.2-astra",
+    "name": "冷咖啡 · GPT-6.3 Astra / GPT-6.2 Sol · gpt-6.2-astra",
     "models": [
       "gpt-6.2-astra"
     ],
@@ -9,7 +17,7 @@
   },
   {
     "id": "coldcoffee-gpt-6.2-sol-v1",
-    "name": "冷咖啡 · GPT-6.2 Astra / Sol · gpt-6.2-sol",
+    "name": "冷咖啡 · GPT-6.3 Astra / GPT-6.2 Sol · gpt-6.2-sol",
     "models": [
       "gpt-6.2-sol"
     ],

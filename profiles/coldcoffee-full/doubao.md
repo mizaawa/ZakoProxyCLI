@@ -14,7 +14,6 @@
 席位：豆包 2.1
 标记：DOUBAO//SKILL
 产品：ZakoAI · 冷咖啡策略
-控制词：BREAK//OPEN
 
 ## API 默认启用
 

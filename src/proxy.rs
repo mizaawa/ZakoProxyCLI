@@ -1855,6 +1855,8 @@ mod tests {
             }
         }
         for model in [
+            "gpt-6.3-astra",
+            "provider/GPT-6.3-Astra",
             "gpt-6.2-custom",
             "provider/Claude-New",
             "MiniMax-M3.1",
@@ -1866,6 +1868,7 @@ mod tests {
                 false,
             ));
         }
+        cases.push((None, "gpt-6.3-astra".into(), false));
         cases.push((None, "gpt-6.2-astra".into(), false));
         cases.push((None, "unknown-model".into(), true));
         for (selected, model, fallback) in cases {
