@@ -3,7 +3,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, Check, ChevronDown, KeyRound, Link, LoaderCircle, Plus, RefreshCw, Server } from "lucide-react";
-import { api, errorMessage, time } from "./api";
+import { createdKey, importState, providerOption, rate } from "./providerProtocol";
+import { ApiError, api, errorMessage, time } from "./api";
 import type { AccountProviderBinding, ProviderAccountKey, ProviderAccountKeys, ProviderBinding, ProviderKeyCreated, ProviderKeyGroup, ProviderKeyGroups, ProviderSummary } from "./api";
 import { Badge, Button, ErrorBox, Modal } from "./components";
 import "./account-import.css";
@@ -123,12 +124,11 @@ function keyStatus(key: ProviderAccountKey) {
   return "不可用";
 }
 
-type CreatedKeySelection = ProviderKeyCreated & { previousKeyIds: string[]; groupName: string };
 
 function CreateProviderKey({ provider, onClose, onCreated }: {
   provider: ProviderSummary;
   onClose: (refresh?: boolean) => void;
-  onCreated: (result: CreatedKeySelection) => void;
+  onCreated: (result: ProviderKeyCreated) => void;
 }) {
   const [groups, setGroups] = useState<ProviderKeyGroup[]>([]);
   const [groupId, setGroupId] = useState("");
@@ -140,7 +140,7 @@ function CreateProviderKey({ provider, onClose, onCreated }: {
   const requestLock = useRef(false);
   const mounted = useRef(false);
   const selectedGroup = groups.find((group) => group.id === groupId);
-  const keyName = selectedGroup ? `【ZakoAI】${selectedGroup.name}` : "选择分组后生成";
+  const keyName = selectedGroup?.key_name || "选择分组后生成";
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
@@ -161,32 +161,26 @@ function CreateProviderKey({ provider, onClose, onCreated }: {
     if (requestLock.current || uncertain || !selectedGroup || loading || creating) return;
     requestLock.current = true; setCreating(true); setError("");
     let result: ProviderKeyCreated;
-    let previousKeyIds: string[];
-    let submitted = false;
     try {
-      const before = await api<ProviderAccountKeys>(`/providers/${encodeURIComponent(provider.id)}/keys`);
-      if (before.provider_id !== provider.id || !Array.isArray(before.keys)) throw new Error("无法确认创建前的密钥列表，请重试。");
-      previousKeyIds = before.keys.map((key) => key.id);
-      if (!mounted.current) return;
-      submitted = true;
       result = await api<ProviderKeyCreated>(`/providers/${encodeURIComponent(provider.id)}/keys`, "POST", { group_id: selectedGroup.id });
-      if (result.provider_id !== provider.id || result.created !== true || result.group_id !== selectedGroup.id || typeof result.name !== "string" || !result.name.startsWith("【ZakoAI】")) throw new Error("创建结果尚未确认。");
+      if (result.provider_id !== provider.id || result.created !== true || result.group_id !== selectedGroup.id || typeof result.name !== "string" || typeof result.key_id !== "string") throw new Error("创建结果尚未确认。");
     } catch (failure) {
       if (!mounted.current) return;
       requestLock.current = false; setCreating(false);
       // A failed response may follow a successful upstream write. Require a list refresh before another attempt.
-      setUncertain(submitted);
-      setError(submitted ? `${errorMessage(failure)} 请关闭弹窗并刷新密钥列表，确认结果后再操作。` : `${errorMessage(failure)} 尚未创建密钥，请重试。`);
+      const unknown = !(failure instanceof ApiError) || failure.status >= 500;
+      setUncertain(unknown);
+      setError(unknown ? `${errorMessage(failure)} 请关闭弹窗并刷新密钥列表，确认结果后再操作。` : errorMessage(failure));
       return;
     }
-    if (mounted.current) onCreated({ ...result, previousKeyIds, groupName: result.name.slice("【ZakoAI】".length) });
+    if (mounted.current) onCreated(result);
   }
   return createPortal(<Modal title="从服务商创建" subtitle={`${provider.name} · 创建上游 API 密钥`} onClose={close} busy={creating}>
     <form className="account-key-create-form" onSubmit={create}>
       <div className="modal-body">
         <div className="account-import-field">
           <div className="account-import-heading"><span>选择上游分组</span>{!creating && !uncertain && <Button type="button" className="small-button" busy={loading} onClick={() => setRevision((value) => value + 1)}>{!loading && <RefreshCw size={14} />}刷新分组</Button>}</div>
-          <ImportPicker kind="group" options={groups.map((group) => ({ id: group.id, name: group.name, detail: `分组倍率 ${group.multiplier == null ? "—" : `${group.multiplier}×`}`, badge: group.multiplier == null ? "—" : `${group.multiplier}×`, available: true }))} value={groupId} label="选择上游分组" placeholder="请选择上游分组" detail="从此服务提供商的可用分组中选择" loading={loading} disabled={creating || uncertain} onChange={setGroupId} />
+          <ImportPicker kind="group" options={groups.map((group) => ({ id: group.id, name: group.name, detail: [group.platform, group.description].filter(Boolean).join(" · ") || "上游分组", badge: rate(group.multiplier), available: true }))} value={groupId} label="选择上游分组" placeholder="请选择上游分组" detail="从此服务提供商的可用分组中选择" loading={loading} disabled={creating || uncertain} onChange={setGroupId} />
           {!loading && !error && !groups.length && <p className="account-import-note"><AlertCircle size={16} />此服务提供商暂未返回可用于创建密钥的分组。</p>}
         </div>
         <div className="account-key-name-preview"><KeyRound size={18} /><span>密钥名称<strong>{keyName}</strong></span></div>
@@ -222,9 +216,9 @@ export function ProviderAccountImport({ accountId, savedBinding, initialBinding,
   const [bindingRevisionDone, setBindingRevisionDone] = useState(accountId ? -1 : 0);
   const [creatingFor, setCreatingFor] = useState<ProviderSummary | null>(null);
   const [createdNotice, setCreatedNotice] = useState("");
-  const pendingCreatedKey = useRef<CreatedKeySelection | null>(null);
+  const pendingCreatedKey = useRef<ProviderKeyCreated | null>(null);
   const selectedProvider = providers.find((provider) => provider.id === providerId);
-  const providerUnavailable = selectedProvider?.status === "not_authenticated";
+  const providerUnavailable = selectedProvider && importState(selectedProvider) === "not_authenticated";
   const selectedKey = keyData?.keys.find((key) => key.id === keyId);
   const savedSelection = Boolean(accountId && providerId === savedBinding?.provider_id && keyId === savedBinding?.key_id);
   const providerChangeConfirmed = explicitKeySelection && bindingData?.provider_binding?.status === "provider_changed";
@@ -261,16 +255,15 @@ export function ProviderAccountImport({ accountId, savedBinding, initialBinding,
   useEffect(() => {
     const pending = pendingCreatedKey.current;
     if (!pending || pending.provider_id !== providerId || !keyData || disabled || providerLoading || providerError || keysLoading || keysError || bindingLoading || !selectedProvider) return;
-    const previousIds = new Set(pending.previousKeyIds);
-    const matches = keyData.keys.filter((key) => !previousIds.has(key.id) && key.name === pending.name && key.group_name === pending.groupName && key.available);
-    if (matches.length === 1) {
-      chooseKey(matches[0].id);
-      setCreatedNotice(`已创建并自动选中密钥“${matches[0].name}”。`);
-    } else if (matches.length > 1) {
+    const match = createdKey(keyData.keys, pending.key_id);
+    if (match) {
+      chooseKey(match.id);
+      setCreatedNotice(`已创建并自动选中密钥“${match.name}”。`);
+    } else if (!pending.key_id) {
       pendingCreatedKey.current = null;
-      setCreatedNotice(`密钥“${pending.name}”已创建，但检测到多个新增同名密钥，请手动选择。`);
+      setCreatedNotice(`已创建“${pending.name}”，但站点没有确认唯一 ID。请手动选择，不要重复创建。`);
     } else {
-      setCreatedNotice(`密钥“${pending.name}”已创建，上游列表尚未返回可用的新密钥。请点击“刷新密钥”，无需重复创建。`);
+      setCreatedNotice(`已创建“${pending.name}”，上游列表尚未更新。请刷新密钥，无需重复创建。`);
     }
   }, [keyData, providerId, disabled, providerLoading, providerError, keysLoading, keysError, bindingLoading, selectedProvider]);
   useEffect(() => {
@@ -279,7 +272,8 @@ export function ProviderAccountImport({ accountId, savedBinding, initialBinding,
   }, [ready, keyData, providerId, selectedKey, selectedProvider, onSelect]);
 
   function chooseProvider(id: string) {
-    if (id === providerId || creatingFor || providers.find((provider) => provider.id === id)?.status === "not_authenticated") return;
+    const provider = providers.find((item) => item.id === id);
+    if (id === providerId || creatingFor || !provider || importState(provider) === "not_authenticated") return;
     setCreatedNotice("");
     pendingCreatedKey.current = null;
     setExplicitKeySelection(false); setKeyId(""); setKeyData(null); setProviderId(id); onReadyChange(false);
@@ -304,7 +298,7 @@ export function ProviderAccountImport({ accountId, savedBinding, initialBinding,
     pendingCreatedKey.current = null;
     setCreatingFor(selectedProvider);
   }
-  function keyCreated(result: CreatedKeySelection) {
+  function keyCreated(result: ProviderKeyCreated) {
     setCreatingFor(null);
     if (result.provider_id !== providerId) return;
     pendingCreatedKey.current = result;
@@ -322,14 +316,15 @@ export function ProviderAccountImport({ accountId, savedBinding, initialBinding,
   return <section className="account-provider-import" aria-label="服务提供商账号来源">
     <div className="account-import-field">
       <div className="account-import-heading"><span>选择服务提供商</span><Button type="button" className="small-button" disabled={disabled || keysLoading || bindingLoading || Boolean(creatingFor)} busy={providerLoading} onClick={refreshProviders}>{!providerLoading && <RefreshCw size={14} />}刷新站点</Button></div>
-      <ImportPicker kind="provider" options={providers.map((provider) => ({ id: provider.id, name: provider.name, detail: provider.status === "not_authenticated" ? `${provider.base_url} · 未登录，暂不可导入` : provider.base_url, badge: provider.official ? `官方 · ${provider.status === "connected" ? "已连接" : provider.status === "error" ? "同步失败" : provider.status === "unverified" ? "待同步" : "未登录"}` : provider.kind === "sub2api" ? "Sub2API" : "New API", available: provider.status !== "not_authenticated" }))} value={providerId} label="选择服务提供商" placeholder={providerId ? "原服务提供商不可用" : "选择服务提供商"} detail="选择已添加的站点" loading={providerLoading} disabled={disabled || keysLoading || bindingLoading || Boolean(creatingFor)} onChange={chooseProvider} />
+      <ImportPicker kind="provider" options={providers.map(providerOption)} value={providerId} label="选择服务提供商" placeholder={providerId ? "原服务提供商不可用" : "选择服务提供商"} detail="选择已添加的站点" loading={providerLoading} disabled={disabled || keysLoading || bindingLoading || Boolean(creatingFor)} onChange={chooseProvider} />
       <ErrorBox message={providerError} />
+      {providerUnavailable && <p className="account-import-note is-error"><AlertCircle size={16} />站点需要重新登录，请更新服务提供商凭据后刷新。</p>}
       {!providerLoading && !providerError && !providers.length && <p className="account-import-note"><AlertCircle size={16} />请先在“服务提供商”中添加站点，然后刷新列表。</p>}
       {!providerLoading && !providerError && providerId && !selectedProvider && <p className="account-import-note is-error"><AlertCircle size={16} />原服务提供商已删除，请重新选择。</p>}
     </div>
     <div className="account-import-field">
       <div className="account-import-heading"><span>选择 API 密钥</span><Button type="button" className="small-button" disabled={disabled || providerLoading || !providerId || providerUnavailable || Boolean(creatingFor)} busy={keysLoading || bindingLoading} onClick={refreshKeys}>{!keysLoading && !bindingLoading && <RefreshCw size={14} />}刷新密钥</Button></div>
-      <ImportPicker kind="key" options={(keyData?.keys || []).map((key) => ({ id: key.id, name: key.name || "未命名密钥", detail: `${key.group_name || "站点未返回分组"} · 倍率 ${key.group_multiplier == null ? "—" : `${key.group_multiplier}×`}`, badge: keyStatus(key), available: key.available }))} value={keyId} label="选择 API 密钥" placeholder={keyId ? "原绑定密钥不可用" : "选择 API 密钥"} detail={providerId ? "选择用于此账号的上游密钥" : "请先选择服务提供商"} loading={keysLoading || bindingLoading} disabled={disabled || providerLoading || !selectedProvider || providerUnavailable || Boolean(providerError) || Boolean(creatingFor)} onChange={chooseKey} onCreate={keyData && !keysError ? openCreateKey : undefined} />
+      <ImportPicker kind="key" options={(keyData?.keys || []).map((key) => ({ id: key.id, name: key.name || "未命名密钥", detail: [key.group_name || "默认分组", key.group_platform].filter(Boolean).join(" · "), badge: key.available ? rate(key.group_multiplier) : keyStatus(key), available: key.available }))} value={keyId} label="选择 API 密钥" placeholder={keyId ? "原绑定密钥不可用" : "选择 API 密钥"} detail={providerId ? "选择用于此账号的上游密钥" : "请先选择服务提供商"} loading={keysLoading || bindingLoading} disabled={disabled || providerLoading || !selectedProvider || providerUnavailable || Boolean(providerError) || Boolean(creatingFor)} onChange={chooseKey} onCreate={keyData && !keysError ? openCreateKey : undefined} />
       {createdNotice && <p className="account-import-note account-key-created" role="status"><Check size={16} />{createdNotice}</p>}
       <ErrorBox message={keysError || (savedSelection ? bindingError : "")} />
       {bindingMessage && <p className="account-import-note is-error"><AlertCircle size={16} />{bindingMessage}</p>}

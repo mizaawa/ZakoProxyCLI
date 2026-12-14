@@ -195,3 +195,14 @@
   .provider-list-toolbar input, .provider-list-toolbar select, .provider-form-grid input, .provider-secret input { font-size: 16px; }
   .provider-page-heading .button, .provider-toolbar-options .button, .provider-card-actions .icon-button, .provider-card-footer .button, .provider-visit, .provider-platform { touch-action: manipulation; }
 }
+
+.provider-route, .provider-gateway-hint { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; color: var(--muted); font-size: 13px; }
+.provider-route { padding: 0 24px 14px; }
+.provider-gateway-hint { background: var(--pink-50); padding: 10px 14px; border-radius: var(--radius-sm); }
+.provider-gateway-hint span { flex: 1 1 210px; }
+.provider-route code, .provider-gateway-hint code { overflow-wrap: anywhere; color: var(--ink-soft); }
+.provider-status-filter { width: auto; min-height: 44px; padding: 0 12px; color: var(--ink-soft); background: var(--pink-50); border: 1.5px solid var(--line-strong); border-radius: var(--pill); font: inherit; font-size: 13px; font-weight: 700; }
+@media (max-width: 850px) {
+  .provider-toolbar-options { flex-wrap: wrap; }
+  .provider-toolbar-options .provider-status-filter { flex: 1 0 110px; }
+}

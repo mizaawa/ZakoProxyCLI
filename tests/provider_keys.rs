@@ -484,15 +484,23 @@ async fn provider_groups_and_create_key_use_current_upstream_group_name() {
         .await;
         assert_eq!(status, StatusCode::OK, "{created}");
         assert_eq!(created["created"], true);
-        assert_eq!(created["name"], "【ZakoAI】vip");
+        assert_eq!(created["name"], "[杂鱼]vip");
+        assert_eq!(group["key_name"], created["name"]);
+        assert_eq!(created["key_id"], "1");
         assert_private(&created);
         let calls = mock.calls.lock().unwrap().clone();
         let writes: Vec<_> = calls.iter().filter(|call| call.method == "POST").collect();
         assert_eq!(writes.len(), 1, "exactly one upstream mutation");
         let write = writes[0];
-        assert_eq!(write.body["name"], "【ZakoAI】vip");
+        assert_eq!(write.body["name"], "[杂鱼]vip");
         if kind == "sub2api" {
             assert_eq!(write.path, "/api/v1/keys");
+            assert!(
+                write.headers["idempotency-key"]
+                    .to_str()
+                    .unwrap()
+                    .starts_with("provider-key-")
+            );
             assert_eq!(write.body["group_id"], 7);
         } else {
             assert_eq!(write.path, "/api/token/");
@@ -504,7 +512,7 @@ async fn provider_groups_and_create_key_use_current_upstream_group_name() {
         }
         let (status, list, _) = request(&state, "GET", &path, Value::Null, &cookie).await;
         assert_eq!(status, StatusCode::OK, "{list}");
-        assert_eq!(list["keys"][0]["name"], "【ZakoAI】vip");
+        assert_eq!(list["keys"][0]["name"], "[杂鱼]vip");
         assert_private(&list);
     }
 }
@@ -1136,7 +1144,7 @@ async fn changing_provider_identity_invalidates_bound_accounts_until_reselected(
 }
 
 #[tokio::test]
-async fn newapi_zero_expiry_is_expired_and_only_minus_one_is_unlimited() {
+async fn newapi_only_positive_timestamps_expire_active_keys() {
     let (_dir, state) = fixture();
     let cookie = setup(&state).await;
     let now = zakoai_proxy::store::now();
@@ -1155,13 +1163,14 @@ async fn newapi_zero_expiry_is_expired_and_only_minus_one_is_unlimited() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    for (index, available) in [true, false, false, true].iter().enumerate() {
+    for (index, available) in [true, true, false, true].iter().enumerate() {
         assert_eq!(
             body["keys"][index]["available"], *available,
             "key expiry at index {index}: {body}"
         );
     }
-    for id in ["2", "3"] {
+    {
+        let id = "3";
         assert_eq!(
             request(&state, "POST", "/api/accounts", account(&pid, id), &cookie)
                 .await
@@ -1170,5 +1179,145 @@ async fn newapi_zero_expiry_is_expired_and_only_minus_one_is_unlimited() {
         );
     }
     create_account(&state, &cookie, &pid, "1").await;
+    create_account(&state, &cookie, &pid, "2").await;
     create_account(&state, &cookie, &pid, "4").await;
+}
+
+async fn serve_compat(router: Router, listener: tokio::net::TcpListener) -> Server {
+    Server(tokio::spawn(async move {
+        axum::serve(listener, router).await.unwrap();
+    }))
+}
+
+#[tokio::test]
+async fn mounted_dashboard_uses_advertised_gateway_for_discovery_and_bound_accounts() {
+    let (_dir, state) = fixture();
+    let cookie = setup(&state).await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}/org", listener.local_addr().unwrap());
+    let announced = format!("{base}/relay/v1");
+    let router=Router::new().fallback(move |req:Request<Body>| {
+        let announced=announced.clone();
+        async move {
+            let path=req.uri().path();
+            let auth=req.headers().get("authorization").map(|s|s.to_str().unwrap());
+            if path=="/org/api/v1/settings/public" {
+                assert!(auth.is_none());
+                return Json(json!({"code":0,"data":{"api_base_url":announced}})).into_response();
+            }
+            if path=="/org/relay/v1/models" {
+                assert_eq!(auth.unwrap(),format!("Bearer {FULL_KEY}"));
+                return Json(json!({"data":[{"id":"mock-provider-model"}]})).into_response();
+            }
+            assert_eq!(auth.unwrap(),format!("Bearer {ACCESS}"));
+            let data=match path {
+                "/org/api/v1/user/profile"=>json!({"balance":2,"total_recharged":5}),
+                "/org/api/v1/usage/dashboard/stats"=>json!({"today_cost":1,"total_cost":3}),
+                "/org/api/v1/keys"=>json!({"items":[{"id":8,"key":FULL_KEY,"status":"normal","group":{"id":7}}],"total":1}),
+                "/org/api/v1/groups/available"=>json!([{"id":7,"name":"开发","platform":"openai"},{"id":9,"name":"停用","status":"disabled"}]),
+                "/org/api/v1/groups/rates"=>json!({"7":0.75}),
+                _=>return StatusCode::NOT_FOUND.into_response(),
+            };
+            Json(json!({"code":0,"data":data})).into_response()
+        }
+    });
+    let _server = serve_compat(router, listener).await;
+    let mut input = json!({"name":"mounted","site_type":"sub2api","base_url":format!("{base}/api/v1/"),"auth_mode":"token","access_token":ACCESS,"verify_on_save":true});
+    let (status, saved, _) =
+        request(&state, "POST", "/api/providers", input.clone(), &cookie).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["status"], "connected", "{saved}");
+    assert_eq!(saved["today_usage"], 1.0);
+    assert_eq!(saved["endpoint"], format!("{base}/relay"));
+    let id = saved["id"].as_str().unwrap();
+    let path = format!("/api/providers/{id}");
+    let (_, keys, _) = request(&state, "GET", &format!("{path}/keys"), Value::Null, &cookie).await;
+    assert_eq!(keys["endpoint"], saved["endpoint"]);
+    assert_eq!(keys["keys"][0]["group_platform"], "openai");
+    assert_private(&keys);
+    let (_, groups, _) = request(
+        &state,
+        "GET",
+        &format!("{path}/groups"),
+        Value::Null,
+        &cookie,
+    )
+    .await;
+    assert_eq!(groups["groups"].as_array().unwrap().len(), 1);
+    let (status, models, _) = request(
+        &state,
+        "POST",
+        "/api/models/discover",
+        json!({"provider_id":id,"provider_key_id":"8","protocols":["responses"]}),
+        &cookie,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{models}");
+    assert_eq!(models["models"], json!(["mock-provider-model"]));
+    let created = create_account(&state, &cookie, id, "8").await;
+    assert_eq!(created["endpoint"], saved["endpoint"]);
+    assert_eq!(created["provider_binding"]["group_id"], "7");
+    input["access_token"] = json!("");
+    input["gateway_url"] = json!("https://gateway.example/tenant/v1beta/");
+    let (status, edited, _) = request(&state, "PUT", &path, input.clone(), &cookie).await;
+    assert_eq!(status, StatusCode::OK, "{edited}");
+    assert_eq!(edited["endpoint"], "https://gateway.example/tenant");
+    assert_eq!(
+        state.store.config().unwrap().accounts[0].endpoint,
+        "https://gateway.example/tenant"
+    );
+    input.as_object_mut().unwrap().remove("gateway_url");
+    let (_, edited, _) = request(&state, "PUT", &path, input, &cookie).await;
+    assert_eq!(edited["endpoint"], "https://gateway.example/tenant");
+}
+
+#[tokio::test]
+async fn legacy_newapi_paging_default_group_and_read_only_fallbacks() {
+    let (_dir, state) = fixture();
+    let cookie = setup(&state).await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let router = Router::new().fallback(|req: Request<Body>| async move {
+        let path = req.uri().path();
+        let data = match path {
+            "/api/token/" => match req.uri().query().unwrap().split('&').next().unwrap() {
+                "p=0" => json!([{"id":4,"status":1,"group":"","key":"partial..."}]),
+                "p=1" => json!([{"id":5,"status":1,"group":"vip","key":"raw-key"}]),
+                _ => json!([]),
+            },
+            "/api/user/self" => json!({"id":42,"group":"vip"}),
+            "/api/user/groups" => json!([{"name":"vip","ratio":"0.5","desc":"Legacy"},"default"]),
+            "/api/token/4/key" if req.method() == "GET" => json!("from-legacy"),
+            "/api/token/4/key" => return StatusCode::METHOD_NOT_ALLOWED.into_response(),
+            _ => return StatusCode::NOT_FOUND.into_response(),
+        };
+        Json(json!({"success":true,"data":data})).into_response()
+    });
+    let _server = serve_compat(router, listener).await;
+    let id = provider(&state, &cookie, &base, "newapi").await;
+    let (status, keys, _) = request(
+        &state,
+        "GET",
+        &format!("/api/providers/{id}/keys"),
+        Value::Null,
+        &cookie,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{keys}");
+    assert_eq!(keys["keys"].as_array().unwrap().len(), 2);
+    assert_eq!(keys["keys"][0]["group_name"], "vip");
+    assert_eq!(keys["keys"][0]["group_multiplier"], 0.5);
+    assert!(!keys.to_string().contains("raw-key"));
+    for (key, expected) in [("4", "sk-from-legacy"), ("5", "sk-raw-key")] {
+        let created = create_account(&state, &cookie, &id, key).await;
+        let stored = state
+            .store
+            .config()
+            .unwrap()
+            .accounts
+            .into_iter()
+            .find(|a| a.id == created["id"])
+            .unwrap();
+        assert_eq!(state.store.unseal(&stored.api_key).unwrap(), expected);
+    }
 }

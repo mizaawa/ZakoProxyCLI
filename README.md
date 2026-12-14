@@ -4,6 +4,17 @@ Rust 自托管 AI API 中转，提供多账号调度、模型映射、独立客�
 
 官网及控制台推广入口已迁移至 **[zakoapi.ai](https://zakoapi.ai)**。
 
+## v0.15.0
+
+同步上游管理和账号导入协议，服务商面板与模型网关现在可以分离配置；Sub2API 子路径、公开网关发现、一次性 Refresh Token 保存验证、Turnstile 预览隔离均保持兼容。New API 支持新版 `nap_` 令牌、加密密码登录、旧版 Cookie / 用户 ID 登录、分组与密钥分页及密钥揭示回退。
+
+- 服务商保存时由后端串行验证和持久化刷新令牌；仅预览不会消费一次性 Refresh Token。
+- 服务商账号导入保存服务商来源、密钥、分组和实际网关端点；切换网关会同步更新已绑定账号，换站点或身份则要求重新选择密钥。
+- 账号管理和服务商管理显示站点状态、网关、分组倍率；手填 API Key、旧配置和官方预置服务商继续兼容。
+- 生产构建、Rust 全量测试和前端产物测试均通过。
+
+完整变更见 [v0.15.0 发布说明](docs/releases/v0.15.0.md)。
+
 ## v0.14.9
 
 同步冷咖啡 **2026-12-13** 发布的 `v4.0.0-preview.1`，固定主分支提交 `74445ae4f62fd542e2cfb9e8f50268c6001959eb`，重新生成全部 **16 个 API 内联模板**。
@@ -46,7 +57,7 @@ docker compose -f docker-compose.yaml up -d --no-build --pull never --wait
 python3 scripts/check-release-version.py --running
 ```
 
-默认控制台地址为 `http://localhost:1990`，首次打开时创建管理员。代理和更新器都应报告 `0.14.9`。升级前备份 `.env` 和完整数据目录 `/data`，尤其是 `master.key`；不要运行 `down -v`。源码部署需要同时构建代理和更新器，不能只替换单个镜像或 Compose 文件。
+默认控制台地址为 `http://localhost:1990`，首次打开时创建管理员。代理和更新器都应报告当前版本号。升级前备份 `.env` 和完整数据目录 `/data`，尤其是 `master.key`；不要运行 `down -v`。源码部署需要同时构建代理和更新器，不能只替换单个镜像或 Compose 文件。
 
 ## 端口与配置
 

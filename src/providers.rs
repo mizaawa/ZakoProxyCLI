@@ -15,6 +15,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 mod balances;
+mod newapi;
+mod routes;
 pub(crate) use balances::SessionLocks;
 pub use balances::run_balance_refresh;
 
@@ -63,6 +65,9 @@ fn official_provider() -> Provider {
         name: "杂鱼AI".into(),
         kind: "sub2api".into(),
         base_url: OFFICIAL_PROVIDER_URL.into(),
+        gateway_url: String::new(),
+        advertised_gateway_url: String::new(),
+        authentication_failed: false,
         auth_mode: "password".into(),
         username: String::new(),
         user_id: String::new(),
@@ -152,6 +157,12 @@ pub struct Provider {
     pub name: String,
     pub kind: String,
     pub base_url: String,
+    #[serde(default)]
+    pub gateway_url: String,
+    #[serde(default)]
+    pub advertised_gateway_url: String,
+    #[serde(default)]
+    authentication_failed: bool,
     pub auth_mode: String,
     #[serde(default)]
     pub username: String,
@@ -184,22 +195,27 @@ pub struct Input {
     #[serde(default)]
     pub id: Option<String>,
     pub name: String,
+    #[serde(alias = "site_type")]
     pub kind: String,
     pub base_url: String,
-    pub auth_mode: String,
     #[serde(default)]
+    pub gateway_url: Option<String>,
+    #[serde(default)]
+    pub verify_on_save: bool,
+    pub auth_mode: String,
+    #[serde(default, alias = "account")]
     pub username: String,
     #[serde(default, deserialize_with = "input_user_id")]
     pub user_id: String,
     #[serde(default)]
     pub password: String,
-    #[serde(default)]
+    #[serde(default, alias = "system_access_token")]
     pub access_token: String,
     #[serde(default)]
     pub refresh_token: String,
     #[serde(default = "bearer")]
     pub token_type: String,
-    #[serde(default = "one")]
+    #[serde(default = "one", alias = "exchange_rate")]
     pub price_multiplier: f64,
     #[serde(default)]
     pub notes: String,
@@ -214,6 +230,18 @@ fn public(p: &Provider) -> Value {
     for field in ["password", "access_token", "refresh_token"] {
         obj.remove(field);
     }
+    obj.remove("authentication_failed");
+    let state = if p.authentication_failed || require_authenticated(p).is_err() {
+        "not_authenticated"
+    } else if p.status == "connected" {
+        "connected"
+    } else if p.status == "error" {
+        "sync_failed"
+    } else {
+        "pending"
+    };
+    obj.insert("state".into(), json!(state));
+    obj.insert("endpoint".into(), json!(p.model_gateway()));
     obj.insert("has_password".into(), json!(!p.password.is_empty()));
     obj.insert("has_access_token".into(), json!(!p.access_token.is_empty()));
     obj.insert(
@@ -238,7 +266,7 @@ pub(crate) fn lookup(s: &Shared, provider_id: &str) -> Result<Provider, ApiError
         .ok_or_else(|| ApiError(StatusCode::NOT_FOUND, "服务商不存在".into()))
 }
 
-fn build(s: &Shared, input: Input, existing: Option<&Provider>) -> Result<Provider, ApiError> {
+fn build(s: &Shared, mut input: Input, existing: Option<&Provider>) -> Result<Provider, ApiError> {
     if input.name.trim().is_empty() || input.name.chars().count() > 100 {
         return Err(bad("名称须为 1 到 100 个字符"));
     }
@@ -248,27 +276,53 @@ fn build(s: &Shared, input: Input, existing: Option<&Provider>) -> Result<Provid
     if !["password", "token"].contains(&input.auth_mode.as_str()) {
         return Err(bad("不支持的认证方式"));
     }
-    if input.base_url.len() > 2048 {
-        return Err(bad("站点地址过长"));
+    let base_url = routes::panel(&input.base_url, &input.kind)?;
+    let panel_before = existing.filter(|p| p.kind == input.kind && p.base_url == base_url);
+    let mut gateway_url = String::new();
+    let mut advertised_gateway_url = String::new();
+    if input.kind == "sub2api" {
+        if let Some(old) = panel_before {
+            gateway_url.clone_from(&old.gateway_url);
+            advertised_gateway_url.clone_from(&old.advertised_gateway_url);
+        }
+        if let Some(raw) = input.gateway_url.as_deref() {
+            gateway_url = if raw.trim().is_empty() {
+                String::new()
+            } else {
+                routes::gateway(raw)?
+            };
+        }
+        if input.auth_mode == "token" && input.access_token.trim().starts_with("rt_") {
+            if input.refresh_token.trim().is_empty() {
+                input.refresh_token = std::mem::take(&mut input.access_token);
+            }
+            input.access_token.clear();
+        }
     }
-    let mut url = reqwest::Url::parse(input.base_url.trim())
-        .map_err(|_| bad("请输入有效的 HTTP 或 HTTPS 站点地址"))?;
-    if !["http", "https"].contains(&url.scheme())
-        || url.host_str().is_none()
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.query().is_some()
-        || url.fragment().is_some()
-    {
-        return Err(bad(
-            "站点地址仅支持 HTTP/HTTPS，不能包含凭据、查询参数或片段",
-        ));
+    if input.auth_mode == "password" {
+        input.access_token.clear();
+        input.refresh_token.clear();
     }
-    url.set_path(url.path().trim_end_matches('/').to_owned().as_str());
-    let base_url = url.as_str().trim_end_matches('/').to_owned();
+    if input.auth_mode == "token" {
+        if input
+            .access_token
+            .trim()
+            .to_ascii_lowercase()
+            .starts_with("sk-")
+        {
+            return Err(bad("请使用站点登录令牌，不能使用 sk- 模型 API 密钥"));
+        }
+        if [&input.access_token, &input.refresh_token, &input.user_id]
+            .iter()
+            .any(|v| v.trim().chars().any(char::is_control))
+        {
+            return Err(bad("登录令牌或用户 ID 含无效字符"));
+        }
+    }
     if existing.is_some_and(|p| is_official(&p.id))
         && (input.name.trim() != "杂鱼AI"
             || base_url != OFFICIAL_PROVIDER_URL
+            || !gateway_url.is_empty()
             || input.kind != "sub2api")
     {
         return Err(bad("官方服务商名称、站点地址和平台类型不可修改"));
@@ -279,7 +333,7 @@ fn build(s: &Shared, input: Input, existing: Option<&Provider>) -> Result<Provid
     {
         return Err(bad("充值倍率须为正数且不超过 1000000"));
     }
-    if input.notes.chars().count() > 2000 || input.username.len() > 254 || input.user_id.len() > 64
+    if input.notes.chars().count() > 2000 || input.username.len() > 254 || input.user_id.len() > 128
     {
         return Err(bad("备注或账号信息过长"));
     }
@@ -317,6 +371,9 @@ fn build(s: &Shared, input: Input, existing: Option<&Provider>) -> Result<Provid
         name: input.name.trim().into(),
         kind: input.kind,
         base_url,
+        gateway_url,
+        advertised_gateway_url,
+        authentication_failed: false,
         auth_mode: input.auth_mode,
         username,
         user_id: input.user_id.trim().into(),
@@ -348,21 +405,16 @@ fn build(s: &Shared, input: Input, existing: Option<&Provider>) -> Result<Provid
     if p.token_type.is_empty() {
         p.token_type = bearer();
     }
-    // An explicit refresh-only input is a new credential pair. Combining it
-    // with a previously rotated access token also breaks the preflight key.
-    if p.kind == "sub2api"
-        && p.auth_mode == "token"
-        && !input.refresh_token.trim().is_empty()
-        && input.access_token.trim().is_empty()
-    {
-        p.access_token.clear();
+    // A new token never inherits the other half of the previous session.
+    if p.kind == "sub2api" && p.auth_mode == "token" {
+        if !input.refresh_token.trim().is_empty() && input.access_token.trim().is_empty() {
+            p.access_token.clear();
+        }
+        if !input.access_token.trim().is_empty() && input.refresh_token.trim().is_empty() {
+            p.refresh_token.clear();
+        }
     }
-    if p.token_type.len() > 32
-        || !p
-            .token_type
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || c == b'-')
-    {
+    if !valid_token_type(&p.token_type) {
         return Err(bad("Token Type 格式无效"));
     }
     // A newly entered password must perform a fresh upstream login. A blank
@@ -383,11 +435,7 @@ fn build(s: &Shared, input: Input, existing: Option<&Provider>) -> Result<Provid
         }
         if p.kind == "newapi" {
             let access = decrypt(s, &p.access_token).map_err(|error| bad(&error.message))?;
-            if !access.starts_with("nap_")
-                && (p.user_id.is_empty()
-                    || !p.user_id.bytes().all(|c| c.is_ascii_digit())
-                    || p.user_id.parse::<u64>().unwrap_or(0) == 0)
-            {
+            if !access.starts_with("nap_") && (p.user_id.is_empty() || p.user_id == "0") {
                 return Err(bad(
                     "旧版 NewAPI 令牌认证需要有效的用户 ID；新版 nap_ 令牌可留空",
                 ));
@@ -405,11 +453,12 @@ fn build(s: &Shared, input: Input, existing: Option<&Provider>) -> Result<Provid
     {
         p.metrics = old.metrics.clone();
         p.status = old.status.clone();
+        p.authentication_failed = old.authentication_failed;
         p.last_error = old.last_error.clone();
         p.last_synced_at = old.last_synced_at;
     }
     p.preflight_key = connection_key(s, &p).map_err(|error| bad(&error.message))?;
-    if p.kind == "sub2api" {
+    if p.kind == "sub2api" && p.auth_mode == "password" {
         let mut cached = s
             .provider_preflights
             .lock()
@@ -456,27 +505,10 @@ fn probe_provider(kind: &str, base_url: &str) -> Result<Provider, ApiError> {
     if !["sub2api", "newapi"].contains(&kind) {
         return Err(bad("不支持的服务商类型"));
     }
-    if base_url.trim().len() > 2048 {
-        return Err(bad("站点地址过长"));
-    }
-    let mut url = reqwest::Url::parse(base_url.trim())
-        .map_err(|_| bad("请输入有效的 HTTP 或 HTTPS 站点地址"))?;
-    if !["http", "https"].contains(&url.scheme())
-        || url.host_str().is_none()
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.query().is_some()
-        || url.fragment().is_some()
-    {
-        return Err(bad(
-            "站点地址仅支持 HTTP/HTTPS，不能包含凭据、查询参数或片段",
-        ));
-    }
-    url.set_path(url.path().trim_end_matches('/').to_owned().as_str());
     let mut provider = official_provider();
     provider.id = "auth-requirements-probe".into();
     provider.kind = kind.into();
-    provider.base_url = url.as_str().trim_end_matches('/').to_owned();
+    provider.base_url = routes::panel(base_url, kind)?;
     Ok(provider)
 }
 
@@ -487,17 +519,10 @@ async fn read_auth_requirements(s: &Shared, provider: &Provider) -> Result<Value
             "turnstile_site_key": ""
         }));
     }
-    let response = request(
-        s,
-        provider,
-        "/api/v1/settings/public",
-        &HeaderMap::new(),
-        None,
-    )
-    .await
-    .map_err(|error| ApiError(StatusCode::BAD_GATEWAY, error.message))?;
-    let enabled = response
-        .data
+    let data = routes::public_settings(s, provider)
+        .await
+        .map_err(|e| ApiError(StatusCode::BAD_GATEWAY, e.message))?;
+    let enabled = data
         .get("turnstile_enabled")
         .and_then(|value| {
             value
@@ -505,8 +530,7 @@ async fn read_auth_requirements(s: &Shared, provider: &Provider) -> Result<Value
                 .or_else(|| value.as_str().and_then(|value| value.parse::<bool>().ok()))
         })
         .unwrap_or(false);
-    let site_key = response
-        .data
+    let site_key = data
         .get("turnstile_site_key")
         .and_then(Value::as_str)
         .unwrap_or_default()
@@ -544,12 +568,21 @@ pub async fn create(
     Json(input): Json<Input>,
 ) -> ApiResult<Value> {
     auth(&s, &h)?;
+    let verify = input.verify_on_save
+        || (input.auth_mode == "token" && input.access_token.trim().starts_with("rt_"));
+    let proof = input.turnstile_token.clone();
     let p = build(&s, input, None)?;
+    let session = s.provider_sessions.lock(&p.id).await;
     s.store.update(|c| {
         c.providers.push(p.clone());
         Ok(())
     })?;
-    Ok(Json(public(&p)))
+    let saved = if verify {
+        verify_saved(s, p, Some(proof), session).await?
+    } else {
+        p
+    };
+    Ok(Json(public(&saved)))
 }
 
 pub async fn edit(
@@ -559,8 +592,11 @@ pub async fn edit(
     Json(input): Json<Input>,
 ) -> ApiResult<Value> {
     auth(&s, &h)?;
-    let _session = s.provider_sessions.lock(&provider_id).await;
+    let session = s.provider_sessions.lock(&provider_id).await;
     let old = lookup(&s, &provider_id)?;
+    let verify = input.verify_on_save
+        || (input.auth_mode == "token" && input.access_token.trim().starts_with("rt_"));
+    let proof = input.turnstile_token.clone();
     let p = build(&s, input, Some(&old))?;
     let identity_changed = p.base_url != old.base_url
         || p.kind != old.kind
@@ -578,7 +614,9 @@ pub async fn edit(
         } else {
             return Err("服务商不存在".into());
         }
-        if identity_changed {
+        if !identity_changed {
+            p.update_bound_routes(&old, &mut c.accounts);
+        } else {
             for account in &mut c.accounts {
                 if let Some(binding) = account
                     .provider_binding
@@ -593,7 +631,12 @@ pub async fn edit(
         }
         Ok(())
     })?;
-    Ok(Json(public(&p)))
+    let saved = if verify {
+        verify_saved(s, p, Some(proof), session).await?
+    } else {
+        p
+    };
+    Ok(Json(public(&saved)))
 }
 
 pub async fn delete(
@@ -622,16 +665,104 @@ pub async fn delete(
     Ok(Json(json!({"ok":true})))
 }
 
+#[derive(Debug, Default)]
 pub(crate) struct RemoteError {
     pub(crate) message: String,
+    // Only retry an expired access credential, never a refusal or a revoked session.
     pub(crate) unauthorized: bool,
+    pub(crate) status: Option<StatusCode>,
+    login_failed: bool,
 }
 impl RemoteError {
     pub(crate) fn invalid(path: &str) -> Self {
         Self {
             message: format!("站点返回的数据无效（{path}）"),
-            unauthorized: false,
+            ..Self::default()
         }
+    }
+    pub(crate) fn can_relogin(&self) -> bool {
+        self.unauthorized || self.login_failed
+    }
+    fn login(message: &str) -> Self {
+        Self {
+            message: message.into(),
+            login_failed: true,
+            ..Self::default()
+        }
+    }
+    fn response(status: StatusCode, body: &Value, path: &str) -> Option<Self> {
+        let code = body["code"]
+            .as_i64()
+            .or_else(|| body["code"].as_str()?.parse().ok());
+        let reason = body["reason"]
+            .as_str()
+            .or_else(|| body["code"].as_str())
+            .unwrap_or_default();
+        let operation = path.split('?').next().unwrap_or(path);
+        let unauthorized = status == StatusCode::UNAUTHORIZED || code == Some(401);
+        // Never return a remote message: some sites echo the submitted login.
+        let error = match reason {
+            "REFRESH_TOKEN_INVALID" | "REFRESH_TOKEN_REUSED" => {
+                Self::login("Refresh Token 无效或已被使用，请在站点重新登录后更新")
+            }
+            "REFRESH_TOKEN_EXPIRED" => Self::login("Refresh Token 已过期，请在站点重新登录后更新"),
+            "SESSION_BINDING_MISMATCH" => {
+                Self::login("站点会话绑定了原登录环境，请改用站点支持的登录方式")
+            }
+            "TOKEN_REVOKED" => Self::login("站点已撤销此会话，请重新登录"),
+            "ACCESS_TOKEN_EXPIRED" => Self::login("New API 访问令牌已过期，请更新令牌"),
+            "ACCESS_TOKEN_LEGACY_RETIRED" => {
+                Self::login("站点已停用旧版系统令牌，请使用 nap_ 个人访问令牌")
+            }
+            "ACCESS_TOKEN_SCOPE_DENIED" => {
+                let scope = body["message_params"]["scope"]
+                    .as_str()
+                    .filter(|v| {
+                        !v.is_empty()
+                            && v.len() <= 64
+                            && v.bytes().all(|b| {
+                                b.is_ascii_lowercase() || b.is_ascii_digit() || b"_:-.".contains(&b)
+                            })
+                    })
+                    .unwrap_or("所需");
+                Self {
+                    message: format!("New API 令牌缺少 {scope} 权限（{operation}）"),
+                    ..Self::default()
+                }
+            }
+            "TURNSTILE_VERIFICATION_FAILED" => {
+                Self::login("请在服务商管理中重新完成 Cloudflare Turnstile 验证")
+            }
+            _ if unauthorized && path == "/api/v1/auth/refresh" => {
+                Self::login("Refresh Token 无效或已被使用，请在站点重新登录后更新")
+            }
+            _ if status == StatusCode::FORBIDDEN
+                && matches!(path, "/api/v1/auth/login" | "/api/user/login") =>
+            {
+                Self::login("站点认证失败，请检查登录信息或更新令牌")
+            }
+            _ if unauthorized => Self {
+                unauthorized: true,
+                ..Self::login("站点认证失败，请检查登录信息或更新令牌")
+            },
+            _ if !status.is_success() => Self {
+                message: format!("站点返回 HTTP {}（{operation}）", status.as_u16()),
+                ..Self::default()
+            },
+            _ if body["success"] == false || code.is_some_and(|v| v != 0 && v != 200) => Self {
+                message: format!("站点拒绝了请求，请检查账号权限与登录信息（{operation}）"),
+                login_failed: matches!(
+                    path,
+                    "/api/user/login" | "/api/v1/auth/login" | "/api/user/self"
+                ),
+                ..Self::default()
+            },
+            _ => return None,
+        };
+        Some(Self {
+            status: Some(status),
+            ..error
+        })
     }
 }
 pub(crate) struct RemoteResponse {
@@ -654,6 +785,7 @@ pub(crate) async fn request(
         s.client.get(&url)
     };
     let mut response = builder
+        .header("accept", "application/json")
         .headers(headers.clone())
         .timeout(std::time::Duration::from_secs(20))
         .send()
@@ -666,44 +798,9 @@ pub(crate) async fn request(
             } else {
                 "站点请求失败，请检查网络和 TLS 配置".into()
             },
-            unauthorized: false,
+            ..RemoteError::default()
         })?;
     let status = response.status();
-    if !status.is_success() {
-        let pat_scope = if status == StatusCode::FORBIDDEN
-            && p.kind == "newapi"
-            && p.auth_mode == "token"
-            && decrypt(s, &p.access_token).is_ok_and(|token| token.starts_with("nap_"))
-        {
-            if path.starts_with("/api/token/") {
-                Some(if path.ends_with("/key") {
-                    "api_key:reveal"
-                } else if path.starts_with("/api/token/?") {
-                    "api_key:read"
-                } else {
-                    "api_key:write"
-                })
-            } else if path == "/api/log/self/stat" {
-                Some("usage:read")
-            } else if path == "/api/user/self" {
-                Some("profile:read")
-            } else {
-                None
-            }
-        } else {
-            None
-        };
-        return Err(RemoteError {
-            message: if let Some(scope) = pat_scope {
-                format!("New API 令牌缺少 {scope} 权限（{path}）")
-            } else if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
-                "站点认证失败，请检查登录信息或更新令牌".into()
-            } else {
-                format!("站点返回 HTTP {}（{path}）", status.as_u16())
-            },
-            unauthorized: status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN,
-        });
-    }
     let response_headers = response.headers().clone();
     let mut bytes = Vec::new();
     while let Some(chunk) = response
@@ -716,27 +813,23 @@ pub(crate) async fn request(
         }
         bytes.extend_from_slice(&chunk);
     }
-    let value: Value = serde_json::from_slice(&bytes).map_err(|_| RemoteError::invalid(path))?;
-    if value.get("success").and_then(Value::as_bool) == Some(false) {
-        return Err(RemoteError {
-            message: format!("站点拒绝了请求，请检查账号权限与登录信息（{path}）"),
-            unauthorized: true,
-        });
+    let value: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    if let Some(mut error) = RemoteError::response(status, &value, path) {
+        if status == StatusCode::FORBIDDEN
+            && p.kind == "newapi"
+            && p.auth_mode == "token"
+            && value.get("code").is_none()
+            && decrypt(s, &p.access_token).is_ok_and(|token| token.starts_with("nap_"))
+            && let Some(scope) = newapi::required_scope(path)
+        {
+            error.message = format!("New API 令牌缺少 {scope} 权限");
+        }
+        return Err(error);
     }
-    if value
-        .get("code")
-        .and_then(Value::as_i64)
-        .is_some_and(|code| code != 0 && code != 200)
-    {
-        return Err(RemoteError {
-            message: format!("站点返回失败状态（{path}）"),
-            unauthorized: value["code"] == 401 || value["code"] == 403,
-        });
-    }
-    let data = value.get("data").cloned().unwrap_or_else(|| value.clone());
-    if !data.is_object() && !data.is_array() {
+    if !value.is_object() {
         return Err(RemoteError::invalid(path));
     }
+    let data = value.get("data").cloned().unwrap_or_else(|| value.clone());
     Ok(RemoteResponse {
         data,
         envelope: value,
@@ -765,6 +858,17 @@ pub(crate) fn text(data: &Value, keys: &[&str]) -> Option<String> {
             .filter(|v| !v.is_empty())
     })
 }
+fn valid_token_type(value: &str) -> bool {
+    value.len() <= 32
+        && value
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_alphabetic)
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
 pub(crate) fn insert_header(
     headers: &mut HeaderMap,
     key: &'static str,
@@ -774,7 +878,7 @@ pub(crate) fn insert_header(
         key,
         value.parse().map_err(|_| RemoteError {
             message: "认证凭据含无效字符".into(),
-            unauthorized: false,
+            ..RemoteError::default()
         })?,
     );
     Ok(())
@@ -785,13 +889,13 @@ pub(crate) fn decrypt(s: &Shared, value: &str) -> Result<String, RemoteError> {
     }
     s.store.unseal(value).map_err(|_| RemoteError {
         message: "无法读取已保存的凭据，请重新输入".into(),
-        unauthorized: false,
+        ..RemoteError::default()
     })
 }
 fn save_token(s: &Shared, value: &str) -> Result<String, RemoteError> {
     s.store.seal(value).map_err(|_| RemoteError {
         message: "无法加密站点凭据".into(),
-        unauthorized: false,
+        ..RemoteError::default()
     })
 }
 
@@ -801,6 +905,7 @@ pub(crate) async fn sub_refresh(s: &Shared, p: &mut Provider) -> Result<String, 
         return Err(RemoteError {
             message: "访问令牌已过期，请重新输入".into(),
             unauthorized: true,
+            ..RemoteError::default()
         });
     }
     let response = request(
@@ -812,12 +917,15 @@ pub(crate) async fn sub_refresh(s: &Shared, p: &mut Provider) -> Result<String, 
     )
     .await?;
     let access = text(&response.data, &["access_token", "accessToken"])
+        .filter(|v| !v.starts_with("rt_"))
         .ok_or_else(|| RemoteError::invalid("/api/v1/auth/refresh"))?;
     p.access_token = save_token(s, &access)?;
     if let Some(refresh) = text(&response.data, &["refresh_token", "refreshToken"]) {
         p.refresh_token = save_token(s, &refresh)?;
     }
-    if let Some(kind) = text(&response.data, &["token_type", "tokenType"]) {
+    if let Some(kind) =
+        text(&response.data, &["token_type", "tokenType"]).filter(|v| valid_token_type(v))
+    {
         p.token_type = kind;
     }
     Ok(access)
@@ -828,15 +936,28 @@ async fn sub_metrics(
     p: &Provider,
     headers: &HeaderMap,
 ) -> Result<Metrics, RemoteError> {
-    let me = request(s, p, "/api/v1/auth/me", headers, None).await?.data;
+    let me = match request(s, p, "/api/v1/user/profile", headers, None).await {
+        Ok(profile) if profile.data.get("balance").is_some() => profile.data,
+        Err(e)
+            if !matches!(
+                e.status,
+                Some(StatusCode::NOT_FOUND | StatusCode::METHOD_NOT_ALLOWED)
+            ) =>
+        {
+            return Err(e);
+        }
+        _ => request(s, p, "/api/v1/auth/me", headers, None).await?.data,
+    };
     let stats = request(s, p, "/api/v1/usage/dashboard/stats", headers, None)
         .await?
         .data;
     let balance =
         number(&me, &["balance"]).ok_or_else(|| RemoteError::invalid("/api/v1/auth/me"))?;
-    let today = number(&stats, &["today_actual_cost"])
-        .ok_or_else(|| RemoteError::invalid("/api/v1/usage/dashboard/stats"))?;
-    let total = number(&stats, &["total_actual_cost"]);
+    if !stats.is_object() {
+        return Err(RemoteError::invalid("/api/v1/usage/dashboard/stats"));
+    }
+    let today = number(&stats, &["today_actual_cost", "today_cost"]);
+    let total = number(&stats, &["total_actual_cost", "total_cost"]);
     let reported_recharged = number(&me, &["total_recharged"]);
     let estimated = reported_recharged.is_none() && total.is_some();
     let recharged = if estimated {
@@ -846,7 +967,7 @@ async fn sub_metrics(
     };
     Ok(Metrics {
         balance: Some(balance),
-        today_usage: Some(today),
+        today_usage: today,
         total_usage: total,
         total_recharged: recharged,
         total_recharged_estimated: estimated,
@@ -864,12 +985,13 @@ pub(crate) async fn sub_password_login(
             .await
             .map_err(|error| RemoteError {
                 message: error.1,
-                unauthorized: false,
+                ..RemoteError::default()
             })?;
         if requirements["turnstile_required"] == true {
             return Err(RemoteError {
                 message: "请在服务商管理中完成 Cloudflare Turnstile 验证后重新测试登录".into(),
                 unauthorized: true,
+                ..RemoteError::default()
             });
         }
     }
@@ -879,7 +1001,13 @@ pub(crate) async fn sub_password_login(
         body["turnstile_token"] = json!(token);
     }
     let login = request(s, p, "/api/v1/auth/login", &HeaderMap::new(), Some(body)).await?;
+    if login.data["requires_2fa"] == true {
+        return Err(RemoteError::login(
+            "站点要求二次验证，请在站点登录后使用令牌",
+        ));
+    }
     let access = text(&login.data, &["access_token", "accessToken"])
+        .filter(|v| !v.starts_with("rt_"))
         .ok_or_else(|| RemoteError::invalid("/api/v1/auth/login"))?;
     p.access_token = save_token(s, &access)?;
     if let Some(refresh) = text(&login.data, &["refresh_token", "refreshToken"]) {
@@ -887,10 +1015,23 @@ pub(crate) async fn sub_password_login(
     } else {
         p.refresh_token.clear();
     }
-    if let Some(kind) = text(&login.data, &["token_type", "tokenType"]) {
+    if let Some(kind) =
+        text(&login.data, &["token_type", "tokenType"]).filter(|v| valid_token_type(v))
+    {
         p.token_type = kind;
     }
     Ok(access)
+}
+
+// Entries saved before 0.15 may have a refresh credential in the access slot.
+pub(crate) fn normalize_sub_token(s: &Shared, p: &mut Provider) -> Result<(), RemoteError> {
+    if p.kind == "sub2api" && decrypt(s, &p.access_token)?.starts_with("rt_") {
+        if p.refresh_token.is_empty() {
+            p.refresh_token = std::mem::take(&mut p.access_token);
+        }
+        p.access_token.clear();
+    }
+    Ok(())
 }
 
 async fn fetch_sub(
@@ -909,7 +1050,7 @@ async fn fetch_sub(
                     access = token;
                     refreshed = true;
                 }
-                Err(error) if error.unauthorized => {
+                Err(error) if error.can_relogin() => {
                     access = sub_password_login(s, p, turnstile_token).await?;
                     logged_in = true;
                 }
@@ -935,11 +1076,11 @@ async fn fetch_sub(
     )?;
     match sub_metrics(s, p, &headers).await {
         Err(error)
-            if error.unauthorized && !p.refresh_token.is_empty() && !refreshed && !logged_in =>
+            if error.can_relogin() && !p.refresh_token.is_empty() && !refreshed && !logged_in =>
         {
             access = match sub_refresh(s, p).await {
                 Ok(token) => token,
-                Err(refresh_error) if refresh_error.unauthorized && p.auth_mode == "password" => {
+                Err(refresh_error) if refresh_error.can_relogin() && p.auth_mode == "password" => {
                     sub_password_login(s, p, turnstile_token).await?
                 }
                 Err(refresh_error) => return Err(refresh_error),
@@ -951,7 +1092,7 @@ async fn fetch_sub(
             )?;
             sub_metrics(s, p, &headers).await
         }
-        Err(error) if error.unauthorized && p.auth_mode == "password" && !logged_in => {
+        Err(error) if error.can_relogin() && p.auth_mode == "password" && !logged_in => {
             access = sub_password_login(s, p, turnstile_token).await?;
             insert_header(
                 &mut headers,
@@ -970,20 +1111,22 @@ pub(crate) async fn new_auth_headers(
 ) -> Result<HeaderMap, RemoteError> {
     let mut headers = HeaderMap::new();
     if p.auth_mode == "password" {
-        let password = decrypt(s, &p.password)?;
-        let login = request(
-            s,
-            p,
-            "/api/user/login",
-            &HeaderMap::new(),
-            Some(json!({"username":p.username,"password":password})),
-        )
-        .await?;
+        let body = newapi::login_body(s, p).await?;
+        let login = request(s, p, "/api/user/login", &HeaderMap::new(), Some(body)).await?;
+        if login.data["require_verification"] == true || login.data["require_2fa"] == true {
+            return Err(RemoteError::login(
+                "New API 要求二次验证，请使用个人访问令牌登录",
+            ));
+        }
         if let Some(access) = text(&login.data, &["access_token", "accessToken"]) {
             p.user_id = text(&login.data["user"], &["id", "user_id", "userId"])
                 .or_else(|| text(&login.data, &["id", "user_id", "userId"]))
-                .ok_or_else(|| RemoteError::invalid("/api/user/login"))?;
-            insert_header(&mut headers, "authorization", &format!("Bearer {access}"))?;
+                .unwrap_or_default();
+            let scheme = login.data["token_type"]
+                .as_str()
+                .filter(|v| valid_token_type(v))
+                .unwrap_or("Bearer");
+            insert_header(&mut headers, "authorization", &format!("{scheme} {access}"))?;
         } else {
             // Older NewAPI installations return a user ID and session cookies.
             p.user_id = text(&login.data, &["id", "user_id", "userId"])
@@ -1001,6 +1144,7 @@ pub(crate) async fn new_auth_headers(
                 return Err(RemoteError {
                     message: "站点登录未返回会话 Cookie，请检查账号或站点的二次验证要求".into(),
                     unauthorized: true,
+                    ..RemoteError::default()
                 });
             }
             insert_header(&mut headers, "cookie", &cookies)?;
@@ -1018,42 +1162,29 @@ pub(crate) async fn new_auth_headers(
 
 async fn fetch_new(s: &Shared, p: &mut Provider) -> Result<Metrics, RemoteError> {
     let headers = new_auth_headers(s, p).await?;
-    let unit = match request(s, p, "/api/status", &HeaderMap::new(), None).await {
-        Ok(response) => number(&response.data, &["quota_per_unit"])
-            .filter(|v| *v > 0.0)
-            .unwrap_or(500_000.0),
-        Err(_) => 500_000.0,
-    };
+    let status = request(s, p, "/api/status", &HeaderMap::new(), None).await?;
+    let unit = number(&status.data, &["quota_per_unit"])
+        .filter(|v| *v > 0.0)
+        .ok_or_else(|| RemoteError::invalid("/api/status"))?;
     let me = request(s, p, "/api/user/self", &headers, None).await?.data;
-    if let Some(user_id) = text(&me, &["id", "user_id", "userId"]) {
+    if let Some(user_id) = text(&me, &["id", "user_id", "userId"])
+        .filter(|id| id != "0" && id.len() <= 128 && !id.chars().any(char::is_control))
+    {
         p.user_id = user_id;
     }
-    let local = chrono::Local::now();
-    let midnight = local
-        .date_naive()
-        .and_hms_opt(0, 0, 0)
-        .expect("Midnight is valid");
-    use chrono::TimeZone;
-    let start = chrono::Local
-        .from_local_datetime(&midnight)
-        .earliest()
-        .ok_or_else(|| RemoteError {
-            message: "无法确定当前日期范围".into(),
-            unauthorized: false,
-        })?
-        .timestamp();
-    let end = local.timestamp();
+    // New API reports calendar days in China Standard Time, independent of the host timezone.
+    let end = now() + 1;
+    let start = (end - 1 + 8 * 3600).div_euclid(86400) * 86400 - 8 * 3600;
     let stat_path =
         format!("/api/log/self/stat?type=2&start_timestamp={start}&end_timestamp={end}");
-    let stat = request(s, p, &stat_path, &headers, None).await?.data;
+    let stat = request(s, p, &stat_path, &headers, None).await.ok();
     let quota =
         number(&me, &["quota", "balance"]).ok_or_else(|| RemoteError::invalid("/api/user/self"))?;
     let used = number(&me, &["used_quota", "usedQuota", "used"]);
-    let today = number(&stat, &["quota", "used_quota", "usedQuota"])
-        .ok_or_else(|| RemoteError::invalid("/api/log/self/stat"))?;
+    let today = stat.and_then(|stat| number(&stat.data, &["quota", "used_quota", "usedQuota"]));
     Ok(Metrics {
         balance: Some(quota / unit),
-        today_usage: Some(today / unit),
+        today_usage: today.map(|v| v / unit),
         total_usage: used.map(|v| v / unit),
         total_recharged: used.map(|v| (quota + v) / unit),
         total_recharged_estimated: used.is_some(),
@@ -1067,7 +1198,10 @@ async fn fetch(
     turnstile_token: Option<&str>,
 ) -> Result<Metrics, RemoteError> {
     if p.kind == "sub2api" {
-        fetch_sub(s, p, turnstile_token).await
+        normalize_sub_token(s, p)?;
+        let metrics = fetch_sub(s, p, turnstile_token).await?;
+        routes::discover_gateway(s, p).await;
+        Ok(metrics)
     } else {
         fetch_new(s, p).await
     }
@@ -1075,6 +1209,8 @@ async fn fetch(
 
 pub(crate) fn same_connection(a: &Provider, b: &Provider) -> bool {
     a.base_url == b.base_url
+        && a.gateway_url == b.gateway_url
+        && a.model_gateway() == b.model_gateway()
         && a.kind == b.kind
         && a.auth_mode == b.auth_mode
         && a.username == b.username
@@ -1133,6 +1269,11 @@ fn persist_result(
             if !same_connection(current, before) {
                 return Err("服务商认证配置已更改，请重新刷新".into());
             }
+            current
+                .advertised_gateway_url
+                .clone_from(&after.advertised_gateway_url);
+            current.authentication_failed = after.authentication_failed;
+            current.update_bound_routes(before, &mut c.accounts);
             current.access_token = after.access_token.clone();
             current.refresh_token = after.refresh_token.clone();
             current.token_type = after.token_type.clone();
@@ -1156,14 +1297,39 @@ fn persist_result(
 
 async fn refresh_saved(s: &Shared, id: &str) -> Result<Provider, ApiError> {
     // Look up credentials after acquiring the gate: another operation may just have rotated them.
-    let _session = s.provider_sessions.lock(id).await;
+    let session = s.provider_sessions.lock(id).await;
     let before = lookup(s, id)?;
     require_authenticated(&before)?;
-    let mut after = before.clone();
-    match fetch(s, &mut after, None).await {
-        Ok(metrics) => persist_result(s, &before, &after, Some(metrics), None),
-        Err(error) => persist_result(s, &before, &after, None, Some(error.message)),
-    }
+    verify_saved(s.clone(), before, None, session).await
+}
+
+// The verification owns the gate until the durable write completes, even if
+// the HTTP client disconnects after a one-time credential has been redeemed.
+async fn verify_saved(
+    s: Shared,
+    before: Provider,
+    proof: Option<String>,
+    session: tokio::sync::OwnedMutexGuard<()>,
+) -> Result<Provider, ApiError> {
+    tokio::spawn(async move {
+        let _session = session;
+        let mut after = before.clone();
+        let result = fetch(&s, &mut after, proof.as_deref()).await;
+        after.authentication_failed = result
+            .as_ref()
+            .is_err_and(|e| e.login_failed || e.unauthorized);
+        match result {
+            Ok(metrics) => persist_result(&s, &before, &after, Some(metrics), None),
+            Err(error) => persist_result(&s, &before, &after, None, Some(error.message)),
+        }
+    })
+    .await
+    .map_err(|_| {
+        ApiError(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "同步服务商失败，请刷新后查看".into(),
+        )
+    })?
 }
 
 pub async fn refresh(
@@ -1202,32 +1368,56 @@ pub async fn test(
         .map(|provider_id| lookup(&s, provider_id))
         .transpose()?;
     let mut candidate = build(&s, input, existing.as_ref())?;
+    normalize_sub_token(&s, &mut candidate).map_err(|e| bad(&e.message))?;
+    let preview_rt = candidate.kind == "sub2api"
+        && candidate.auth_mode == "token"
+        && !candidate.refresh_token.is_empty();
+    let needs_save = || {
+        ApiError(
+            StatusCode::CONFLICT,
+            "预览不会使用一次性 Refresh Token，请保存并验证".into(),
+        )
+    };
+    if preview_rt {
+        if candidate.access_token.is_empty() {
+            return Err(needs_save());
+        }
+        candidate.refresh_token.clear();
+    }
     let before = candidate.clone();
     let result = fetch(&s, &mut candidate, turnstile_token.as_deref()).await;
-    cache_rotation(&s, &before, &candidate)?;
-    // A test of saved credentials may rotate a single-use refresh token.
-    // Keep the rotation so the next refresh does not reuse an invalid token.
-    if let Some(existing) = &existing {
-        let same_credentials = connection_key(&s, existing).ok().is_some_and(|key| {
-            key == before.preflight_key || connection_key(&s, &before).ok().as_ref() == Some(&key)
-        });
-        if same_credentials
+    if candidate.auth_mode == "password" && candidate.kind == "sub2api" {
+        cache_rotation(&s, &before, &candidate)?;
+        if let Some(existing) = &existing
+            && connection_key(&s, existing).ok().as_ref() == Some(&before.preflight_key)
             && (candidate.access_token != existing.access_token
                 || candidate.refresh_token != existing.refresh_token)
         {
-            match &result {
-                Ok(metrics) => {
-                    persist_result(&s, existing, &candidate, Some(metrics.clone()), None)?;
-                }
-                Err(error) => {
-                    persist_result(&s, existing, &candidate, None, Some(error.message.clone()))?;
-                }
-            }
+            // An edited gateway is only a preview. Persist only the password session.
+            let mut rotated = existing.clone();
+            rotated.access_token.clone_from(&candidate.access_token);
+            rotated.refresh_token.clone_from(&candidate.refresh_token);
+            rotated.token_type.clone_from(&candidate.token_type);
+            persist_result(
+                &s,
+                existing,
+                &rotated,
+                result.as_ref().ok().cloned(),
+                result.as_ref().err().map(|e| e.message.clone()),
+            )?;
         }
     }
-    let metrics = result.map_err(|error| ApiError(StatusCode::BAD_GATEWAY, error.message))?;
+    let metrics = result.map_err(|e| {
+        if preview_rt && e.can_relogin() {
+            needs_save()
+        } else {
+            ApiError(StatusCode::BAD_GATEWAY, e.message)
+        }
+    })?;
     let mut out = json!(metrics);
     out["ok"] = json!(true);
+    out["advertised_gateway_url"] = json!(candidate.advertised_gateway_url);
+    out["endpoint"] = json!(candidate.model_gateway());
     out["user_id"] = json!(candidate.user_id);
     Ok(Json(out))
 }

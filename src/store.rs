@@ -82,6 +82,14 @@ impl From<GroupInput> for Group {
 #[derive(Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ProviderBinding {
     pub provider_id: String,
+    #[serde(default)]
+    pub provider_name: String,
+    #[serde(default)]
+    pub site_type: String,
+    #[serde(default)]
+    pub group_id: String,
+    #[serde(default)]
+    pub group_platform: String,
     pub key_id: String,
     pub key_name: String,
     pub group_name: String,

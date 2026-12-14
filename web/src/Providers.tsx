@@ -6,12 +6,15 @@ import { api, errorMessage, time } from "./api";
 import type { ProviderAuthRequirements } from "./api";
 import { Badge, Button, Confirm, Empty, ErrorBox, Field, IconButton, Modal, ModalForm, SearchInput } from "./components";
 import type { Notice } from "./components";
+import { normalizedSite, payload, refreshOnly } from "./providerProtocol";
+import type { ProviderFormValues as FormValues } from "./providerProtocol";
 import "./providers.css";
 
 type ProviderKind = "sub2api" | "newapi";
 type AuthMode = "password" | "token";
 type Provider = {
   id: string; name: string; kind: ProviderKind; base_url: string;
+  gateway_url?: string; advertised_gateway_url?: string; endpoint?: string;
   auth_mode: AuthMode; username: string; user_id: string;
   has_password: boolean; has_access_token: boolean; has_refresh_token: boolean;
   token_type: string; price_multiplier: number; notes: string;
@@ -21,31 +24,17 @@ type Provider = {
   last_error: string | null; last_synced_at: number | null;
   official?: boolean; readonly?: boolean; pinned?: boolean;
 };
-type TestResult = Pick<Provider, "balance" | "today_usage" | "total_usage" | "total_recharged" | "total_recharged_estimated" | "currency" | "user_id"> & { ok: boolean };
+type TestResult = Pick<Provider, "balance" | "today_usage" | "total_usage" | "total_recharged" | "total_recharged_estimated" | "currency" | "user_id"> & { ok: boolean; advertised_gateway_url?: string; endpoint?: string };
 // Leave a short margin before the server's 600-second preflight cache expires.
 const providerPreflightTtlMs = 590_000;
-type FormValues = {
-  name: string; kind: ProviderKind; base_url: string; auth_mode: AuthMode;
-  username: string; password: string; access_token: string; refresh_token: string;
-  user_id: string; token_type: string; price_multiplier: string; notes: string;
-};
 const labels: Record<ProviderKind, string> = { sub2api: "Sub2API", newapi: "New API" };
 function money(value: number | null | undefined, currency = "USD") {
   if (value == null || !Number.isFinite(value)) return "—";
   return `${currency === "CNY" ? "¥" : "$"}${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: value !== 0 && Math.abs(value) < 0.01 ? 4 : 2 })}`;
 }
 function defaults(provider?: Provider): FormValues {
-  return { name: provider?.name || "", kind: provider?.official ? "sub2api" : provider?.kind || "sub2api", base_url: provider?.base_url || "", auth_mode: provider?.auth_mode || "password", username: provider?.username || "", password: "", access_token: "", refresh_token: "", user_id: provider?.user_id || "", token_type: provider?.token_type || "Bearer", price_multiplier: String(provider?.price_multiplier ?? 1), notes: provider?.notes || "" };
+  return { name: provider?.name || "", kind: provider?.official ? "sub2api" : provider?.kind || "sub2api", base_url: provider?.base_url || "", gateway_url: provider?.gateway_url || "", auth_mode: provider?.auth_mode || "password", username: provider?.username || "", password: "", access_token: "", refresh_token: "", user_id: provider?.user_id || "", token_type: provider?.token_type || "Bearer", price_multiplier: String(provider?.price_multiplier ?? 1), notes: provider?.notes || "" };
 }
-function payload(values: FormValues, id?: string) {
-  return { ...values, id, name: values.name.trim(), base_url: values.base_url.trim().replace(/\/+$/, ""), username: values.username.trim(), user_id: values.user_id.trim(), access_token: values.access_token.trim(), refresh_token: values.refresh_token.trim(), token_type: values.token_type.trim() || "Bearer", price_multiplier: Number(values.price_multiplier), notes: values.notes.trim() };
-}
-
-function normalizedSite(value: string) {
-  try { return new URL(value.trim()).toString().replace(/\/+$/, ""); }
-  catch { return value.trim().replace(/\/+$/, ""); }
-}
-
 let providerTurnstileScript: Promise<void> | null = null;
 function loadProviderTurnstile() {
   if (window.turnstile) return Promise.resolve();
@@ -210,7 +199,17 @@ function ProviderForm({ provider, onClose, onSaved, notify }: { provider?: Provi
     }
   }
   const update = <K extends keyof FormValues>(key: K, value: FormValues[K]) => {
-    setValues((current) => ({ ...current, [key]: value }));
+    setValues((current) => {
+      if (current[key] === value) return current;
+      const next = { ...current, [key]: value };
+      if (key === "kind" || key === "auth_mode") {
+        next.access_token = next.refresh_token = next.password = "";
+        next.user_id = "";
+        next.token_type = "Bearer";
+      }
+      if (key === "kind" || key === "base_url") next.gateway_url = "";
+      return next;
+    });
     setError("");
     if (["kind", "base_url", "auth_mode", "username", "password", "access_token", "refresh_token", "user_id", "token_type"].includes(key)) { setTested(null); resetChallenge(); }
   };
@@ -246,14 +245,16 @@ function ProviderForm({ provider, onClose, onSaved, notify }: { provider?: Provi
     };
   }, [turnstileSiteKey, widgetRetry]);
   const identityChanges = provider ? [
-    normalizedSite(provider.base_url) !== normalizedSite(values.base_url) ? "站点地址" : "",
+    normalizedSite(provider.base_url, provider.kind) !== normalizedSite(values.base_url, values.kind) ? "站点地址" : "",
     provider.kind !== values.kind ? "平台" : "",
     provider.auth_mode !== values.auth_mode ? "认证方式" : "",
-    provider.username !== values.username.trim() ? "登录账号" : "",
-    values.auth_mode === "token" && provider.user_id !== values.user_id.trim() ? "用户 ID" : "",
+    values.auth_mode === "password" && provider.username !== values.username.trim() ? "登录账号" : "",
+    values.kind === "newapi" && values.auth_mode === "token" && provider.user_id !== values.user_id.trim() ? "用户 ID" : "",
   ].filter(Boolean) : [];
   const canReuse = Boolean(provider && identityChanges.length === 0);
   const hasNewCredentials = values.auth_mode === "password" ? Boolean(values.password) : Boolean(values.access_token.trim() || (values.kind === "sub2api" && values.refresh_token.trim()));
+  const saveOnly = refreshOnly(values) || Boolean(canReuse && !hasNewCredentials && values.kind === "sub2api" && values.auth_mode === "token" && provider?.has_refresh_token && !provider.has_access_token);
+  const advertised = tested?.advertised_gateway_url ?? (provider && normalizedSite(provider.base_url) === normalizedSite(values.base_url) ? provider.advertised_gateway_url : "");
   function validate() {
     if (!values.name.trim()) throw new Error("请填写站点名称");
     let url: URL;
@@ -264,6 +265,7 @@ function ProviderForm({ provider, onClose, onSaved, notify }: { provider?: Provi
       if (!values.username.trim()) throw new Error(values.kind === "sub2api" ? "请填写登录邮箱" : "请填写登录账号");
       if (!values.password && !(canReuse && provider?.has_password)) throw new Error("请填写登录密码");
     } else {
+      if (/^sk-/i.test(values.access_token.trim())) throw new Error("请使用站点登录令牌，不要填写模型 API 密钥");
       if (values.kind === "newapi" && values.access_token.trim() && !values.access_token.trim().startsWith("nap_") && !values.user_id.trim()) throw new Error("旧版 New API 令牌需要用户 ID；新版 nap_ 令牌可留空");
       if (!values.access_token.trim() && !(canReuse && provider?.has_access_token) && !(values.kind === "sub2api" && (values.refresh_token.trim() || (canReuse && provider?.has_refresh_token)))) throw new Error("请填写访问令牌");
     }
@@ -293,38 +295,46 @@ function ProviderForm({ provider, onClose, onSaved, notify }: { provider?: Provi
       validate();
       const credentialsChanged = !canReuse || hasNewCredentials || (values.auth_mode === "token" && (values.token_type.trim() || "Bearer") !== provider?.token_type);
       const testedFresh = tested && Date.now() - tested.testedAt < providerPreflightTtlMs;
-      if ((!provider || credentialsChanged) && !testedFresh) {
-        if (tested) setTested(null);
+      const needProof = values.kind === "sub2api" && values.auth_mode === "password" && (!provider || credentialsChanged) && !testedFresh;
+      if (needProof) {
         validateRequirements();
-        if (turnstileRequired && !turnstileToken) throw new Error(tested ? "登录验证已过期，请重新完成 Cloudflare Turnstile 安全验证后保存" : "请先完成 Cloudflare Turnstile 安全验证");
-        try {
-          const testedAt = Date.now();
-          const result = await api<TestResult>("/providers/test", "POST", { ...payload(values, provider?.id), ...(turnstileRequired ? { turnstile_token: turnstileToken } : {}) });
-          if (!result.ok) throw new Error("登录验证失败，请检查站点和凭据");
-          setTested({ ...result, testedAt });
-        } finally { if (turnstileRequired) resetChallenge(); }
+        if (turnstileRequired && !turnstileToken) throw new Error("请先完成 Cloudflare Turnstile 安全验证");
       }
-      const result = await api<Provider>(provider ? `/providers/${provider.id}` : "/providers", provider ? "PUT" : "POST", payload(values));
+      // A refresh credential is single-use. Save first; the server owns its one verification.
+      const result = await api<Provider>(provider ? `/providers/${provider.id}` : "/providers", provider ? "PUT" : "POST", {
+        ...payload(values), verify_on_save: true,
+        ...(needProof && turnstileRequired ? { turnstile_token: turnstileToken } : {}),
+      });
       onSaved(result);
       onClose();
-      notify(provider ? "服务提供商已更新，正在同步用量" : "服务提供商已添加，正在同步用量");
+      if (result.status === "error") notify(`已保存，但同步失败：${result.last_error || "请检查登录信息"}`, true);
+      else notify(provider ? "服务提供商已更新" : "服务提供商已添加");
     } catch (failure) { setError(errorMessage(failure)); }
     finally { if (turnstileRequired && turnstileToken) resetChallenge(); setBusy(null); }
   }
   return <Modal title={provider ? "编辑服务提供商" : "添加服务提供商"} subtitle="连接站点，集中查看余额与使用情况" onClose={onClose} busy={Boolean(busy)} wide>
-    <ModalForm onSubmit={submit} onClose={onClose} busy={Boolean(busy)} error={error} submit={provider ? "保存更改" : "登录并添加"}>
+    <ModalForm onSubmit={submit} onClose={onClose} busy={Boolean(busy)} error={error} submit={saveOnly ? "保存并验证" : provider ? "保存更改" : "登录并添加"}>
       <Field label="站点名称" hint={provider?.official ? "官方预置名称，不可修改" : undefined}><input autoFocus={!provider?.official} value={values.name} onChange={(event) => update("name", event.target.value)} placeholder="例如：杂鱼AI" maxLength={100} required disabled={Boolean(busy) || Boolean(provider?.official)} /></Field>
       <fieldset className="provider-platforms" disabled={Boolean(busy) || Boolean(provider?.official)}><legend>服务提供商平台{provider?.official ? "（官方预置，不可修改）" : ""}</legend>{(["sub2api", "newapi"] as const).map((kind) => <button type="button" key={kind} className={`provider-platform ${values.kind === kind ? "selected" : ""}`} aria-pressed={values.kind === kind} onClick={() => update("kind", kind)}><span className={`provider-type-icon ${kind}`}><Server size={19} /></span><span><strong>{labels[kind]}</strong><small>{kind === "sub2api" ? "邮箱登录 · Access Token" : "账号登录 · 系统访问令牌"}</small></span>{values.kind === kind ? <CheckCircle2 size={18} /> : <ChevronRight size={17} />}</button>)}</fieldset>
-      <Field label="站点地址" hint={provider?.official ? "官方预置地址，不可修改" : "填写站点首页地址，不需要添加 /v1 或 /api。"}><input type="url" value={values.base_url} onChange={(event) => update("base_url", event.target.value)} placeholder="https://zakoapi.ai" required disabled={Boolean(busy) || Boolean(provider?.official)} autoComplete="url" /></Field>
-      <fieldset className="provider-auth-options" disabled={Boolean(busy)}><legend>认证方式</legend>{(["password", "token"] as const).map((mode) => <label key={mode} className={values.auth_mode === mode ? "selected" : ""}><input type="radio" name="provider-auth" value={mode} checked={values.auth_mode === mode} onChange={() => update("auth_mode", mode)} />{mode === "password" ? <ShieldCheck size={17} /> : <KeyRound size={17} />}<span>{mode === "password" ? "账号密码" : values.kind === "sub2api" ? "Sub2API 令牌" : "New API 用户 Key"}</span></label>)}</fieldset>
+      <Field label="站点地址" hint={provider?.official ? "官方预置地址，不可修改" : values.kind === "sub2api" ? "填写面板地址，可含部署子路径或 /api/v1。" : "填写 New API 站点地址，不要附加 /api。"}><input type="url" value={values.base_url} onChange={(event) => update("base_url", event.target.value)} placeholder="https://zakoapi.ai" required disabled={Boolean(busy) || Boolean(provider?.official)} autoComplete="url" /></Field>
+      {values.kind === "sub2api" && !provider?.official && <>
+        <Field label="模型网关地址" optional hint="仅用于模型请求。可带 /v1 或 /v1beta；留空使用面板或其同路径下公布的网关。">
+          <input type="url" value={values.gateway_url} onChange={(event) => update("gateway_url", event.target.value)} placeholder="https://gateway.example.com/relay/v1" disabled={Boolean(busy)} autoComplete="off" />
+        </Field>
+        {advertised && advertised !== values.gateway_url.trim() && <div className="provider-gateway-hint">
+          <span>站点公布的地址：<code>{advertised}</code>。请确认可信后再使用。</span>
+          <Button type="button" className="small-button" disabled={Boolean(busy)} onClick={() => update("gateway_url", advertised)}>使用此地址</Button>
+        </div>}
+      </>}
+      <fieldset className="provider-auth-options" disabled={Boolean(busy)}><legend>认证方式</legend>{(["password", "token"] as const).map((mode) => <label key={mode} className={values.auth_mode === mode ? "selected" : ""}><input type="radio" name="provider-auth" value={mode} checked={values.auth_mode === mode} onChange={() => update("auth_mode", mode)} />{mode === "password" ? <ShieldCheck size={17} /> : <KeyRound size={17} />}<span>{mode === "password" ? "账号密码" : values.kind === "sub2api" ? "Sub2API 令牌" : "New API 访问令牌"}</span></label>)}</fieldset>
       {values.auth_mode === "password" ? <div className="form-grid provider-form-grid"><Field label={values.kind === "sub2api" ? "登录邮箱" : "登录账号"}><input value={values.username} onChange={(event) => update("username", event.target.value)} placeholder={values.kind === "sub2api" ? "name@example.com" : "请输入站点登录账号"} required disabled={Boolean(busy)} autoComplete="username" /></Field><Field label="登录密码" hint={canReuse && provider?.has_password ? "留空保留已保存的密码" : undefined}><SecretInput value={values.password} onChange={(value) => update("password", value)} placeholder={canReuse && provider?.has_password ? "已保存，留空保持不变" : "请输入登录密码"} required={!(canReuse && provider?.has_password)} disabled={Boolean(busy)} /></Field></div> : values.kind === "sub2api" ? <>
-        <Field label="Access Token" hint="使用站点的登录访问令牌；也可仅填写 Refresh Token。"><SecretInput value={values.access_token} onChange={(value) => update("access_token", value)} placeholder={canReuse && provider?.has_access_token ? "已保存，留空保持不变" : "粘贴 Access Token"} disabled={Boolean(busy)} /></Field>
-        <div className="form-grid provider-form-grid"><Field label="Refresh Token" optional hint={canReuse && provider?.has_refresh_token ? "留空保留已保存的刷新令牌" : "用于访问令牌过期后刷新登录"}><SecretInput value={values.refresh_token} onChange={(value) => update("refresh_token", value)} placeholder={canReuse && provider?.has_refresh_token ? "已保存，留空保持不变" : "粘贴 Refresh Token"} disabled={Boolean(busy)} /></Field><Field label="Token Type"><input value={values.token_type} onChange={(event) => update("token_type", event.target.value)} placeholder="Bearer" disabled={Boolean(busy)} /></Field></div>
-      </> : <div className="form-grid provider-form-grid"><Field label="用户 ID" optional hint="新版 nap_ 令牌可留空；旧版系统令牌仍需填写。"><input value={values.user_id} onChange={(event) => update("user_id", event.target.value)} placeholder="旧版站点填写，例如：123" disabled={Boolean(busy)} inputMode="numeric" /></Field><Field label="系统访问令牌" hint="新版请使用 nap_ 令牌，需授权 profile:read、usage:read；导入密钥另需 api_key:read、api_key:reveal，创建密钥需 api_key:write。旧版令牌仍可使用。"><SecretInput value={values.access_token} onChange={(value) => update("access_token", value)} placeholder={canReuse && provider?.has_access_token ? "已保存，留空保持不变" : "粘贴系统访问令牌"} required={!(canReuse && provider?.has_access_token)} disabled={Boolean(busy)} /></Field></div>}
+        <Field label="Access Token" hint="使用面板登录令牌，不是 sk- 模型密钥。可只填写 Refresh Token。"><SecretInput value={values.access_token} onChange={(value) => update("access_token", value)} placeholder={canReuse && provider?.has_access_token ? "已保存，留空保持不变" : "粘贴 Access Token"} disabled={Boolean(busy)} /></Field>
+        <div className="form-grid provider-form-grid"><Field label="Refresh Token" optional hint={canReuse && provider?.has_refresh_token ? "两项令牌均留空可保留原登录；填写新令牌会替换整组。" : "用于访问令牌过期后刷新登录"}><SecretInput value={values.refresh_token} onChange={(value) => update("refresh_token", value)} placeholder={canReuse && provider?.has_refresh_token ? "已保存，留空保持不变" : "粘贴 Refresh Token"} disabled={Boolean(busy)} /></Field><Field label="Token Type"><input value={values.token_type} onChange={(event) => update("token_type", event.target.value)} placeholder="Bearer" disabled={Boolean(busy)} /></Field></div>
+      </> : <div className="form-grid provider-form-grid"><Field label="用户 ID" optional hint="新版 nap_ 令牌可留空；旧版系统令牌仍需填写。"><input value={values.user_id} onChange={(event) => update("user_id", event.target.value)} placeholder="旧版站点填写，例如：123" disabled={Boolean(busy)} maxLength={128} /></Field><Field label="个人 / 系统访问令牌" hint="新版请使用 nap_ 令牌，需授权 profile:read、usage:read；导入密钥另需 api_key:read、api_key:reveal，创建密钥需 api_key:write。旧版令牌仍可使用。"><SecretInput value={values.access_token} onChange={(value) => update("access_token", value)} placeholder={canReuse && provider?.has_access_token ? "已保存，留空保持不变" : "粘贴系统访问令牌"} required={!(canReuse && provider?.has_access_token)} disabled={Boolean(busy)} /></Field></div>}
       <div className="form-divider" />
       <div className="form-grid provider-form-grid"><Field label="充值倍率" hint="人民币展示金额 = 美元金额 × 充值倍率。"><input type="number" value={values.price_multiplier} onChange={(event) => update("price_multiplier", event.target.value)} min="0.000001" step="any" required disabled={Boolean(busy)} /></Field><Field label="备注" optional><input value={values.notes} onChange={(event) => update("notes", event.target.value)} placeholder="用于区分站点或记录说明" maxLength={500} disabled={Boolean(busy)} /></Field></div>
       {identityChanges.length > 0 && <p className="provider-form-note"><AlertCircle size={15} /><span>已更换{identityChanges.join("、")}，{hasNewCredentials ? "保存时将验证新凭据。" : `原凭据不会复用，请填写新的${values.auth_mode === "password" ? "登录密码" : values.kind === "sub2api" ? "访问令牌或刷新令牌" : "系统访问令牌"}。`}</span></p>}
-      <div className="provider-test-row"><Button type="button" onClick={() => void test()} busy={busy === "test"} disabled={Boolean(busy)}><ShieldCheck size={16} />测试登录</Button><span>验证登录后获取真实余额；凭据不会在列表中显示。</span></div>
+      <div className="provider-test-row"><Button type="button" onClick={() => void test()} busy={busy === "test"} disabled={Boolean(busy) || saveOnly}><ShieldCheck size={16} />测试登录</Button><span>{saveOnly ? "一次性 Refresh Token 仅在保存后验证，测试登录不会消耗它。" : "测试只检查面板登录和余额，不验证模型网关。"}</span></div>
       {authRequirementsKey && requirementsLoading && <div className="provider-turnstile-state" role="status"><LoaderCircle size={15} className="spin" />正在读取此站点的安全验证要求…</div>}
       {authRequirementsKey && currentRequirements?.status === "error" && <div className="provider-turnstile-state is-error" role="alert"><AlertCircle size={15} /><span>读取安全验证要求失败：{currentRequirements.error}</span><Button type="button" className="small-button" onClick={() => setRequirementsRetry((value) => value + 1)} disabled={Boolean(busy)}>重试</Button></div>}
       {turnstileRequired && !turnstileSiteKey && <div className="provider-turnstile-state is-error" role="alert"><AlertCircle size={15} /><span>此站点要求 Cloudflare Turnstile 验证，但未返回可用的站点密钥。</span></div>}
@@ -349,6 +359,7 @@ function ProviderCard({ provider, busy, onRefresh, onEdit, onDelete }: { provide
       <Badge variant={provider.status === "connected" ? "green" : provider.status === "error" && !awaitingLogin ? "red" : "neutral"} dot>{awaitingLogin ? "未登录" : provider.status === "connected" ? "已连接" : provider.status === "error" ? "同步失败" : "待同步"}</Badge>
       {(provider.official || !provider.readonly) && <div className="provider-card-actions"><IconButton title={`编辑 ${provider.name}`} onClick={onEdit} disabled={busy}><Pencil size={16} /></IconButton>{!provider.official && <IconButton title={`删除 ${provider.name}`} onClick={onDelete} disabled={busy} className="destructive"><Trash2 size={16} /></IconButton>}</div>}
     </div>
+    {provider.endpoint && provider.endpoint !== provider.base_url && <div className="provider-route">模型网关 <code>{provider.endpoint}</code></div>}
     <div className="provider-metrics">{metrics.map(({ label, value, icon: Icon, estimated }) => <div className="provider-metric" key={label}><span><Icon size={15} />{label}{estimated && <span className="provider-estimate" title="根据站点余额与累计消费估算">估算</span>}</span><strong title={value == null ? "站点尚未返回此数据" : `${value} USD × ${multiplier}`}>{estimated && value != null ? "≈ " : ""}{money(value == null ? null : value * multiplier, "CNY")}</strong><small>{money(value)} <span>USD</span></small></div>)}</div>
     {(provider.notes || provider.total_usage != null) && <div className="provider-card-details">{provider.notes && <p title={provider.notes}>{provider.notes}</p>}{provider.total_usage != null && <span>累计消费 <strong>{money(provider.total_usage)}</strong></span>}</div>}
     {awaitingLogin && <div className="provider-login-state" role="status"><span><KeyRound size={19} /></span><div><strong>尚未登录，统计暂不可用</strong><p>配置站点登录凭据后，即可读取余额与用量。</p><p><Button className="small-button" onClick={onEdit} disabled={busy}><KeyRound size={14} />配置登录</Button></p></div></div>}
@@ -375,6 +386,7 @@ export function ProvidersPage({ notify }: { notify: Notice }) {
   const providers = data ?? [];
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
+  const [status, setStatus] = useState("all");
   const [editing, setEditing] = useState<Provider | "new" | null>(null);
   const [deleting, setDeleting] = useState<Provider | null>(null);
   const [refreshing, setRefreshing] = useState<string[]>([]);
@@ -394,10 +406,13 @@ export function ProvidersPage({ notify }: { notify: Notice }) {
     if (current) list.set(current.some((p) => p.id === saved.id) ? current.map((p) => p.id === saved.id ? saved : p) : [...current, saved]);
     else void list.load(true);
     cache.invalidate("/accounts", "/keys", "/strategy-models", "/playground/models");
-    // Successful persistence and external usage sync have separate feedback.
-    void refreshOne(saved);
+
   }
-  const filtered = useMemo(() => providers.filter((provider) => (filter === "all" || provider.kind === filter) && `${provider.name} ${provider.base_url} ${provider.username} ${provider.notes} ${labels[provider.kind]}`.toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))), [providers, search, filter]);
+  const filtered = useMemo(() => providers.filter((provider) => (filter === "all" || provider.kind === filter) && (status === "all" || (status === "connected") === (provider.status === "connected")) && `${provider.name} ${provider.base_url} ${provider.endpoint || ""} ${provider.username} ${provider.notes} ${labels[provider.kind]}`.toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))), [providers, search, filter, status]);
+  const filterKey = JSON.stringify([search, filter, status]);
+  const [pageState, setPageState] = useState({ filterKey, page: 1 });
+  const pages = Math.max(1, Math.ceil(filtered.length / 10));
+  const page = filterKey === pageState.filterKey ? Math.min(pageState.page, pages) : 1;
   const refreshable = providers.filter((provider) => !provider.readonly && (!provider.official || hasCredentials(provider)));
   const balances = providers.filter((provider) => provider.balance != null && Number.isFinite(provider.balance));
   const totalBalance = balances.length ? balances.reduce((sum, provider) => sum + (provider.balance || 0) * (provider.price_multiplier ?? 1), 0) : null;
@@ -433,10 +448,15 @@ export function ProvidersPage({ notify }: { notify: Notice }) {
   return <>
     <div className="page-heading provider-page-heading"><div><div className="eyebrow">PROVIDER MANAGEMENT</div><h1>服务提供商<span className="title-count">{providers.length}</span></h1></div><Button className="primary" onClick={() => setEditing("new")}><Plus size={17} />添加服务提供商</Button></div>
     <div className="list-summary provider-overview"><div><span className="summary-icon"><Server size={19} /></span><span>服务提供商<strong>{providers.length}</strong></span></div><div><span className="summary-icon"><ShieldCheck size={19} /></span><span>已连接<strong>{providers.filter((provider) => provider.status === "connected").length}<small> / {providers.length}</small></strong></span></div><div className="provider-balance-summary"><span className="summary-icon"><Wallet size={19} /></span><span>余额总计<strong>{money(totalBalance, "CNY")}</strong></span></div></div>
-    <div className="provider-list-toolbar"><SearchInput value={search} onChange={setSearch} placeholder="搜索站点名称、地址或备注…" /><div className="provider-toolbar-options"><ProviderPlatformFilter value={filter} onChange={setFilter} /><Button onClick={() => void refreshAll()} busy={refreshingAll} disabled={loading || refreshable.length === 0 || refreshing.length > 0}>{!refreshingAll && <RefreshCw size={15} />}全部刷新</Button></div></div>
+    <div className="provider-list-toolbar"><SearchInput value={search} onChange={setSearch} placeholder="搜索站点名称、地址或备注…" /><div className="provider-toolbar-options"><select className="provider-status-filter" aria-label="连接状态" value={status} onChange={(event) => setStatus(event.target.value)}><option value="all">全部状态</option><option value="connected">已连接</option><option value="disconnected">未连接</option></select><ProviderPlatformFilter value={filter} onChange={setFilter} /><Button onClick={() => void refreshAll()} busy={refreshingAll} disabled={loading || refreshable.length === 0 || refreshing.length > 0}>{!refreshingAll && <RefreshCw size={15} />}全部刷新</Button></div></div>
     {error && <div className="provider-load-error"><ErrorBox message={error} /><Button className="small-button" onClick={() => void reload()} busy={loading}>重新加载</Button></div>}
-    {loading && !data ? <div className="provider-loading" role="status"><LoaderCircle size={22} className="spin" /><span>正在加载服务提供商…</span></div> : filtered.length ? <div className="provider-list" aria-busy={loading || refreshingAll}>{filtered.map((provider) => <ProviderCard key={provider.id} provider={provider} busy={refreshing.includes(provider.id)} onRefresh={() => void refreshOne(provider)} onEdit={() => setEditing(provider)} onDelete={() => setDeleting(provider)} />)}</div> : !error && <section className="data-section provider-empty"><Empty title={search || filter !== "all" ? "没有匹配的服务提供商" : "连接你的第一个服务提供商"} detail={search || filter !== "all" ? "试试其他关键词，或切换到全部平台。" : "支持 Sub2API 和 New API，登录后即可集中查看余额与消费。"} action={search || filter !== "all" ? <Button onClick={() => { setSearch(""); setFilter("all"); }}>清除筛选</Button> : <Button className="primary" onClick={() => setEditing("new")}><Plus size={16} />添加服务提供商</Button>} /></section>}
+    {loading && !data ? <div className="provider-loading" role="status"><LoaderCircle size={22} className="spin" /><span>正在加载服务提供商…</span></div> : filtered.length ? <div className="provider-list" aria-busy={loading || refreshingAll}>{filtered.slice((page - 1) * 10, page * 10).map((provider) => <ProviderCard key={provider.id} provider={provider} busy={refreshing.includes(provider.id)} onRefresh={() => void refreshOne(provider)} onEdit={() => setEditing(provider)} onDelete={() => setDeleting(provider)} />)}</div> : !error && <section className="data-section provider-empty"><Empty title={search || filter !== "all" ? "没有匹配的服务提供商" : "连接你的第一个服务提供商"} detail={search || filter !== "all" ? "试试其他关键词，或切换到全部平台。" : "支持 Sub2API 和 New API，登录后即可集中查看余额与消费。"} action={search || filter !== "all" ? <Button onClick={() => { setSearch(""); setFilter("all"); }}>清除筛选</Button> : <Button className="primary" onClick={() => setEditing("new")}><Plus size={16} />添加服务提供商</Button>} /></section>}
     {providers.length > 0 && <div className="provider-list-caption"><span>共 {providers.length} 个服务提供商{filtered.length !== providers.length ? ` · 显示 ${filtered.length} 个` : ""}</span><span>金额按各站点充值倍率换算</span></div>}
+    {pages > 1 && <div className="table-pages">
+      <Button className="small-button" disabled={page <= 1} onClick={() => setPageState({ filterKey, page: page - 1 })}>上一页</Button>
+      <span aria-live="polite">{page} / {pages}</span>
+      <Button className="small-button" disabled={page >= pages} onClick={() => setPageState({ filterKey, page: page + 1 })}>下一页</Button>
+    </div>}
     {editing && <ProviderForm provider={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} onSaved={saveProvider} notify={notify} />}
     {deleting && <ProviderDelete provider={deleting} onClose={() => setDeleting(null)} onDeleted={changed} notify={notify} />}
   </>;

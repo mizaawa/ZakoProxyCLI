@@ -517,6 +517,9 @@ export function AccountsPage({ notify }: { notify: Notice }) {
                           <span className="cell-secondary">
                             {account.models.length} 个模型
                           </span>
+                          {account.provider_binding && <span className="cell-secondary">
+                            {[account.provider_binding.provider_name || "服务商导入", account.provider_binding.key_name, account.provider_binding.group_name].filter(Boolean).join(" · ")}
+                          </span>}
                         </div>
                       </div>
                     </td>

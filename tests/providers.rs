@@ -1670,7 +1670,7 @@ async fn newapi_http_200_authentication_failure_is_not_a_successful_test() {
 }
 
 #[tokio::test]
-async fn testing_saved_credentials_keeps_rotated_tokens_when_statistics_fail() {
+async fn access_preview_never_renews_and_failed_metrics_keep_saved_rotation() {
     let (_dir, state) = fixture();
     let cookie = setup(&state).await;
     let (url, mock, _server) = mock_server().await;
@@ -1683,114 +1683,58 @@ async fn testing_saved_credentials_keeps_rotated_tokens_when_statistics_fail() {
     input["access_token"] = json!("");
     input["refresh_token"] = json!("");
     mock.minimum_token.store(1, Ordering::SeqCst);
-    mock.fail_stats.store(true, Ordering::SeqCst);
     let (status, failed, _) = request(&state, "POST", "/api/providers/test", input, &cookie).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{failed}");
+    assert_eq!(mock.refreshes.load(Ordering::SeqCst), 0);
+    mock.fail_stats.store(true, Ordering::SeqCst);
+    let path = format!("/api/providers/{id}/refresh");
+    let (status, failed, _) = request(&state, "POST", &path, json!({}), &cookie).await;
     assert_eq!(status, StatusCode::BAD_GATEWAY, "{failed}");
+    assert_eq!(failed["provider"]["state"], "sync_failed");
+    assert_metrics(&failed["provider"], 12.5, 1.25, 7.5, 20.0);
+    assert_eq!(
+        failed["provider"]["last_synced_at"],
+        created["last_synced_at"]
+    );
     assert_eq!(mock.refreshes.load(Ordering::SeqCst), 1);
-    let (_, list, _) = request(&state, "GET", "/api/providers", Value::Null, &cookie).await;
-    assert_metrics(&list[1], 12.5, 1.25, 7.5, 20.0);
-    assert_eq!(list[1]["last_synced_at"], created["last_synced_at"]);
     mock.fail_stats.store(false, Ordering::SeqCst);
     mock.minimum_token.store(2, Ordering::SeqCst);
-    let (status, refreshed, _) = request(
-        &state,
-        "POST",
-        &format!("/api/providers/{id}/refresh"),
-        json!({}),
-        &cookie,
-    )
-    .await;
-    assert_eq!(
-        status,
-        StatusCode::OK,
-        "rotated refresh token was lost after the failed test: {refreshed}"
-    );
+    let (status, refreshed, _) = request(&state, "POST", &path, json!({}), &cookie).await;
+    assert_eq!(status, StatusCode::OK, "{refreshed}");
+    assert_eq!(mock.refreshes.load(Ordering::SeqCst), 2);
     assert_metrics(&refreshed, 12.5, 1.25, 7.5, 20.0);
 }
 
 #[tokio::test]
-async fn testing_unsaved_refresh_only_credentials_survives_saving_the_original_form() {
+async fn refresh_only_previews_are_local_and_save_verifies_once() {
     let (_dir, state) = fixture();
     let cookie = setup(&state).await;
     let (url, mock, _server) = mock_server().await;
     let mut input = form(&url, "sub2api", "token");
     input["refresh_token"] = json!("initial-refresh-secret");
-    let (status, tested, _) = request(
-        &state,
-        "POST",
-        "/api/providers/test",
-        input.clone(),
-        &cookie,
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK, "{tested}");
-    assert_metrics(&tested, 12.5, 1.25, 7.5, 20.0);
-    assert_private(&tested);
-    assert_eq!(mock.refreshes.load(Ordering::SeqCst), 1);
-    // The UI validates once more during Save after an explicit Test login click.
-    let (status, retested, _) = request(
-        &state,
-        "POST",
-        "/api/providers/test",
-        input.clone(),
-        &cookie,
-    )
-    .await;
-    assert_eq!(
-        status,
-        StatusCode::OK,
-        "retesting the original form lost its rotated tokens: {retested}"
-    );
-    assert_private(&retested);
-    assert_eq!(mock.refreshes.load(Ordering::SeqCst), 1);
-    let created = create_and_refresh(&state, input, &cookie).await;
-    assert_eq!(
-        mock.refreshes.load(Ordering::SeqCst),
-        1,
-        "saving after test reused the consumed refresh token"
-    );
-    let id = created["id"].as_str().unwrap();
-    mock.minimum_token.store(2, Ordering::SeqCst);
-    let (status, refreshed, _) = request(
-        &state,
-        "POST",
-        &format!("/api/providers/{id}/refresh"),
-        json!({}),
-        &cookie,
-    )
-    .await;
-    assert_eq!(
-        status,
-        StatusCode::OK,
-        "rotation from unsaved test was not retained: {refreshed}"
-    );
-    assert_eq!(mock.refreshes.load(Ordering::SeqCst), 2);
-    assert_private(&refreshed);
-}
-
-#[tokio::test]
-async fn testing_saved_refresh_only_form_does_not_restore_consumed_refresh_token() {
-    let (_dir, state) = fixture();
-    let cookie = setup(&state).await;
-    let (url, mock, _server) = mock_server().await;
-    let mut input = form(&url, "sub2api", "token");
-    input["refresh_token"] = json!("initial-refresh-secret");
+    for _ in 0..2 {
+        let (status, out, _) = request(
+            &state,
+            "POST",
+            "/api/providers/test",
+            input.clone(),
+            &cookie,
+        )
+        .await;
+        assert_eq!(status, StatusCode::CONFLICT, "{out}");
+        assert_private(&out);
+    }
+    assert!(mock.calls.lock().unwrap().is_empty());
+    input["verify_on_save"] = json!(true);
     let (status, created, _) =
         request(&state, "POST", "/api/providers", input.clone(), &cookie).await;
     assert_eq!(status, StatusCode::OK, "{created}");
+    assert_private(&created);
+    assert_metrics(&created, 12.5, 1.25, 7.5, 20.0);
+    assert_eq!(created["state"], "connected");
     let id = created["id"].as_str().unwrap();
-    input["id"] = json!(id);
-    let (status, tested, _) = request(
-        &state,
-        "POST",
-        "/api/providers/test",
-        input.clone(),
-        &cookie,
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK, "{tested}");
-    assert_eq!(mock.refreshes.load(Ordering::SeqCst), 1);
-    let (status, saved, _) = request(
+    input["refresh_token"] = json!("");
+    let (status, edited, _) = request(
         &state,
         "PUT",
         &format!("/api/providers/{id}"),
@@ -1798,23 +1742,47 @@ async fn testing_saved_refresh_only_form_does_not_restore_consumed_refresh_token
         &cookie,
     )
     .await;
-    assert_eq!(status, StatusCode::OK, "{saved}");
-    mock.minimum_token.store(2, Ordering::SeqCst);
-    let (status, refreshed, _) = request(
+    assert_eq!(status, StatusCode::OK, "{edited}");
+    assert_eq!(mock.refreshes.load(Ordering::SeqCst), 1);
+    let config = state.store.config().unwrap();
+    let saved = config.providers.iter().find(|p| p.id == id).unwrap();
+    assert_eq!(
+        state.store.unseal(&saved.access_token).unwrap(),
+        "rotated-access-secret-1"
+    );
+    assert_eq!(
+        state.store.unseal(&saved.refresh_token).unwrap(),
+        "rotated-refresh-secret-1"
+    );
+    assert_private(&serde_json::to_value(config).unwrap());
+}
+
+#[tokio::test]
+async fn pasted_refresh_token_in_access_slot_is_not_a_bearer() {
+    let (_dir, state) = fixture();
+    let cookie = setup(&state).await;
+    let (url, mock, _server) = mock_server().await;
+    let mut input = form(&url, "sub2api", "token");
+    input["access_token"] = json!("rt_not_a_bearer");
+    let (status, _, _) = request(
         &state,
         "POST",
-        &format!("/api/providers/{id}/refresh"),
-        json!({}),
+        "/api/providers/test",
+        input.clone(),
         &cookie,
     )
     .await;
-    assert_eq!(
-        status,
-        StatusCode::OK,
-        "saving the tested refresh-only form restored a consumed token: {refreshed}"
-    );
-    assert_eq!(mock.refreshes.load(Ordering::SeqCst), 2);
-    assert_private(&refreshed);
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert!(mock.calls.lock().unwrap().is_empty());
+    input["verify_on_save"] = json!(true);
+    let (status, saved, _) = request(&state, "POST", "/api/providers", input, &cookie).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["state"], "not_authenticated");
+    assert!(!saved.to_string().contains("rt_not_a_bearer"));
+    let calls = mock.calls.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].path, "/api/v1/auth/refresh");
+    assert!(calls[0].headers.get("authorization").is_none());
 }
 
 #[tokio::test]

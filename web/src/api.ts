@@ -75,6 +75,10 @@ export type Account = {
   provider_binding?: ProviderBinding | null;
 };
 export type ProviderBinding = {
+  provider_name?: string;
+  site_type?: string;
+  group_id?: string;
+  group_platform?: string;
   provider_id: string;
   key_id: string;
   key_name: string;
@@ -89,6 +93,7 @@ export type ProviderSummary = {
   kind: "sub2api" | "newapi";
   base_url: string;
   status: string;
+  state?: "connected" | "pending" | "sync_failed" | "not_authenticated";
   official?: boolean;
   readonly?: boolean;
   pinned?: boolean;
@@ -97,10 +102,15 @@ export type ProviderAuthRequirements = {
   turnstile_required: boolean;
   turnstile_site_key: string;
 };
-export type ProviderKeyGroup = { id: string; name: string; multiplier: number | null };
+export type ProviderKeyGroup = {
+  id: string; name: string; multiplier: number | null;
+  platform?: string; description?: string; key_name: string;
+};
 export type ProviderKeyGroups = { provider_id: string; groups: ProviderKeyGroup[] };
-export type ProviderKeyCreated = { provider_id: string; created: true; name: string; group_id: string };
+export type ProviderKeyCreated = { provider_id: string; created: true; name: string; group_id: string; key_id: string };
 export type ProviderAccountKey = {
+  group_id?: string;
+  group_platform?: string;
   id: string;
   name: string;
   group_name: string;
