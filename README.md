@@ -1,37 +1,52 @@
-# ZakoAI Proxy
+<p align="center">
+  <a href="https://zakoapi.ai/">
+    <img width="100%" alt="ZaKoAPI 杂鱼 API · GPT、Claude、Gemini、Grok · 点击访问 zakoapi.ai" src="https://capsule-render.vercel.app/api?type=rounded&amp;color=0:42185E,50:B41F6C,100:F86551&amp;height=224&amp;text=ZaKoAPI&amp;fontSize=94&amp;fontColor=ffffff&amp;fontAlignY=41&amp;desc=GPT%20%20%C2%B7%20%20Claude%20%20%C2%B7%20%20Gemini%20%20%C2%B7%20%20Grok&amp;descSize=24&amp;descAlignY=76" />
+  </a>
+</p>
 
-Rust 自托管 AI API 中转，提供多账号调度、模型映射、独立客户端密钥、服务提供商余额同步和 Web 管理控制台。
+<h1 align="center">🐟 <a href="https://zakoapi.ai/">ZaKoAPI 杂鱼 API · zakoapi.ai ↗</a></h1>
 
-官网及控制台推广入口已迁移至 **[zakoapi.ai](https://zakoapi.ai)**。
+<p align="center">
+  <strong>一把 API Key，接入多个 AI 模型。</strong><br />
+  给编程助手换个模型，或给自己的应用接入 AI，无需先搭服务器。
+</p>
 
-## v0.15.0
+<h3 align="center">
+  <a href="https://zakoapi.ai/">🚀 进入官网</a>　·　<a href="https://zakoapi.ai/model-plaza">🌈 模型与价格</a>　·　<a href="https://zakoapi.ai/keys">🔑 创建密钥</a>
+</h3>
 
-同步上游管理和账号导入协议，服务商面板与模型网关现在可以分离配置；Sub2API 子路径、公开网关发现、一次性 Refresh Token 保存验证、Turnstile 预览隔离均保持兼容。New API 支持新版 `nap_` 令牌、加密密码登录、旧版 Cookie / 用户 ID 登录、分组与密钥分页及密钥揭示回退。
+> [!TIP]
+> **⚡ 直接用 ZaKoAPI？** 在兼容 OpenAI 的客户端中，把 **Base URL** 设为 `https://api.zakoapi.ai/v1`，填入在 [ZaKoAPI 控制台](https://zakoapi.ai/keys) 创建的密钥，选择该密钥分组支持的模型即可。无需部署下面的代理。
 
-- 服务商保存时由后端串行验证和持久化刷新令牌；仅预览不会消费一次性 Refresh Token。
-- 服务商账号导入保存服务商来源、密钥、分组和实际网关端点；切换网关会同步更新已绑定账号，换站点或身份则要求重新选择密钥。
-- 账号管理和服务商管理显示站点状态、网关、分组倍率；手填 API Key、旧配置和官方预置服务商继续兼容。
-- 生产构建、Rust 全量测试和前端产物测试均通过。
+---
 
-完整变更见 [v0.15.0 发布说明](docs/releases/v0.15.0.md)。
+<h2 align="center"><img src="web/public/favicon.svg" width="30" height="30" alt="" /> ZakoAI Proxy · 自托管 AI 中转</h2>
 
-## v0.14.9
+<p align="center">
+  想自己管理多个上游账号？用这个 Rust 代理统一调度，给每个应用分配独立密钥。
+</p>
 
-同步冷咖啡 **2026-12-13** 发布的 `v4.0.0-preview.1`，固定主分支提交 `74445ae4f62fd542e2cfb9e8f50268c6001959eb`，重新生成全部 **16 个 API 内联模板**。
+<p align="center">
+  <a href="#deploy"><strong>🐳 快速部署</strong></a> ·
+  <a href="#connect"><strong>🔌 接入账号</strong></a> ·
+  <a href="#test"><strong>🧪 验证连接</strong></a> ·
+  <a href="#protocols"><strong>📡 接口</strong></a> ·
+  <a href="#advanced"><strong>🛠️ 进阶配置</strong></a>
+</p>
 
-- 新增 `gpt-6.3-astra` 精确模型策略，共 **55 个固定策略 ID**；保留 GPT-6.2 Astra / Sol 及全部已有模型和手动来源绑定。模型可用性仍以账号实际返回为准。
-- Codex 席位显示名更新为 **GPT-6.3 Astra / GPT-6.2 Sol**，同步 Cursor、OpenCode 相关上游更新；GPT-5.6 Sol、GPT-6 Astra、GPT-6.1 Sol 保留历史正文。
-- 正文移除激活欢迎页与控制口令，配置选中即直接使用；不注入上游付费中转、QQ / Telegram 广告，并增加生成时泄漏拦截。
-- 推广横幅、服务商表单及官方服务商统一使用 `https://zakoapi.ai`。升级自动迁移原官方服务商及其绑定账号的标准旧端点，保留登录凭据、密钥、余额和绑定关系；自定义服务商、手动账号和非标准路径不擅自改写。
-- 只同步 API 所需的模型策略，不执行或植入上游桌面安装器、Strike Suite、子代理及指挥舱。所有模型效果仍为 `unverified`；新增模型不自动启用。
+| 功能 | 在控制台里可以做什么？ |
+| :--- | :--- |
+| 🗂️ **多账号调度** | 按用途分组，给账号设置优先级、每分钟请求数和并发上限。 |
+| 🔑 **独立密钥** | 给编辑器、脚本和应用分别发密钥，单独停用，客户端无需保存上游密钥。 |
+| 🎯 **模型映射** | 给实际模型设置别名。换上游时修改映射，客户端继续使用原来的名字。 |
+| 💰 **余额与用量** | 连接 Sub2API 或 New API，查看余额、今日消费和上次同步时间。 |
+| 📊 **调用日志** | 在 Web 控制台查看请求记录，排查模型选择、转发失败和账号冷却。 |
 
-完整变更见 [v0.14.9 发布说明](docs/releases/v0.14.9.md)。
+<a name="deploy"></a>
 
-## 部署
+## 🐳 快速部署
 
-需要 Docker Engine / Docker Desktop、Docker Compose v2、Git。部署脚本和版本检查需要 Python 3.11+。
-
-首次安装：
+准备好 **Docker Engine 或 Docker Desktop、Docker Compose v2、Git、Python 3.11+**。在终端运行：
 
 ```sh
 git clone https://github.com/mizaawa/ZakoProxyCLI.git
@@ -39,17 +54,14 @@ cd ZakoProxyCLI
 python3 deploy.py
 ```
 
-已有 Git 部署在原项目目录更新，保留原 Compose 项目名、`.env` 和数据卷：
+**打开 [本地控制台 → localhost:1990](http://localhost:1990)，创建管理员账号。** 脚本首次运行会创建 `.env`，再次运行不会覆盖已有配置。
 
-```sh
-git switch main
-git pull --ff-only
-python3 deploy.py
-```
+<details>
+<summary><strong>🪟 Windows、源码压缩包与手动部署</strong></summary>
 
-从固定标签或 Source code 压缩包部署时，运行 `python3 deploy.py --local`。Windows 可将 `python3` 换成 `py`。脚本仅在首次安装时创建 `.env`，不覆盖已有配置。
-
-手动部署前，若 `.env` 尚不存在，先从 `.env.example` 创建，再执行：
+- **Windows**：可把 `python3` 换成 `py`。
+- **固定标签或源码压缩包**：在项目根目录运行 `python3 deploy.py --local`，直接构建当前源码，不拉取 Git 分支。
+- **手动部署**：仅在 `.env` 不存在时从 [`.env.example`](.env.example) 复制创建。Linux 用户请检查 `ZAKO_GID` 和文件权限，再执行：
 
 ```sh
 docker compose -f docker-compose.yaml build --pull
@@ -57,70 +69,148 @@ docker compose -f docker-compose.yaml up -d --no-build --pull never --wait
 python3 scripts/check-release-version.py --running
 ```
 
-默认控制台地址为 `http://localhost:1990`，首次打开时创建管理员。代理和更新器都应报告当前版本号。升级前备份 `.env` 和完整数据目录 `/data`，尤其是 `master.key`；不要运行 `down -v`。源码部署需要同时构建代理和更新器，不能只替换单个镜像或 Compose 文件。
+</details>
 
-## 端口与配置
+<a name="connect"></a>
 
-| 项目 | 用途 |
-| --- | --- |
-| `ZAKO_PORT` | Compose 宿主机映射端口，默认 `1990` |
+## 🔌 接入账号，给应用发一把密钥
+
+### ① 创建分组
+
+进入 **分组管理 → 创建分组**，例如 `日常开发`。账号和客户端密钥要选同一个分组。
+
+### ② 添加上游账号
+
+| 你手上有什么？ | 选择哪条路径？ |
+| :--- | :--- |
+| 🐟 **ZaKoAPI 账号** | 在 **服务提供商 → 杂鱼AI → 配置登录** 完成登录。进入 **账号管理 → 添加账号 → 从服务商导入**，选择杂鱼AI 和要绑定的密钥。 |
+| 🗝️ **现成的上游 API Key** | 在 **账号管理 → 添加账号 → 从 API 导入** 填写上游端点和 API Key。 |
+| 🌐 **其他 Sub2API / New API 账号** | 在 **服务提供商 → 添加服务提供商** 登录对应站点，再从账号管理导入。没有密钥时，可在密钥下拉框里选择 **从服务商创建**。 |
+
+点击 **获取模型**，勾选实际可用的模型、上游支持的协议和刚创建的分组，保存账号。
+
+### ③ 连接客户端
+
+进入 **密钥管理 → 创建密钥**，选择 `日常开发`，将生成的**客户端密钥**填入应用。只想原样转发时，保持模型策略未勾选、默认策略关闭。
+
+| 客户端设置 | 在代理所在电脑上填写 |
+| :--- | :--- |
+| **Base URL**（OpenAI 兼容） | `http://localhost:1990/v1` |
+| **API Key** | 在本地 **密钥管理** 中创建的客户端密钥 |
+| **Model** | 已配置的模型 ID 或映射别名 |
+
+> [!IMPORTANT]
+> **直连和自托管用的是两套密钥。** 直连用 ZaKoAPI 的密钥；通过本地代理时，用代理签发的密钥。站点登录令牌只用于服务商管理，不要填进客户端。
+
+<a name="test"></a>
+
+## 🧪 验证连接
+
+在代理所在电脑的 Bash 终端运行以下命令。按提示粘贴**本地客户端密钥**，输入时不会显示字符。
+
+```bash
+curl -fsS http://localhost:1990/health
+read -rsp '客户端密钥: ' ZAKO_KEY; echo
+curl -fsS http://localhost:1990/v1/models -H "Authorization: Bearer $ZAKO_KEY"
+unset ZAKO_KEY
+```
+
+第一条请求返回 `"status":"ok"` 表示服务已启动。第二条返回的 `data` 数组列出这把密钥能看到的模型。**要验证上游也能响应**，请在客户端选择其中一个模型发一条消息，再到 **调用日志** 查看结果。
+
+<details>
+<summary><strong>🩺 连不上、返回 401 或模型列表为空？</strong></summary>
+
+| 现象 | 先检查这里 |
+| :--- | :--- |
+| 打不开控制台 | 用 `docker compose -f docker-compose.yaml ps` 查看容器状态。默认只允许本机访问，远程电脑的 `localhost` 指向它自己。 |
+| `/v1/models` 返回 `401` | 检查密钥是否已启用，是否误用了上游 API Key、站点登录令牌或管理员密码。 |
+| 返回 `"data":[]` | 检查分组内是否有已启用、绑定有效并已勾选模型的账号。 |
+| 查得到模型，发送消息却失败 | 检查客户端协议是否与账号配置一致，再核对上游余额、密钥权限、网关地址和调用日志。 |
+
+</details>
+
+<a name="protocols"></a>
+
+## 📡 支持的接口
+
+| 请求 | 用途 |
+| :--- | :--- |
+| `GET /v1/models` | 列出当前密钥所属分组的模型和别名 |
+| `POST /v1/responses` | Responses |
+| `POST /v1/responses/compact` | Responses 上下文压缩 |
+| `POST /v1/chat/completions` | Chat Completions |
+| `POST /v1/messages` | Anthropic Messages |
+
+**代理不转换协议。** 客户端使用哪种协议，上游账号就需要支持哪种协议。流式响应和工具调用沿原协议转发。
+
+<a name="advanced"></a>
+
+## 🛠️ 进阶配置
+
+<details>
+<summary><strong>🌐 服务商登录、模型网关与余额同步</strong></summary>
+
+- **Sub2API**：面板地址可带部署子路径或 `/api/v1`。模型网关可独立配置，支持带 `/v1` 或 `/v1beta` 的地址。留空时只自动采用面板同源、同路径或其子路径下公布的网关；其他地址须手动确认。
+- **Refresh Token**：仅填写刷新令牌时，点 **保存并验证**。测试登录不会兑换一次性刷新令牌。更换令牌时请一并填写要保留的配对凭据。
+- **New API**：可用账号密码或 `nap_` 个人访问令牌。旧版系统令牌还需要用户 ID。查看余额和用量需要 `profile:read`、`usage:read`；导入密钥需要 `api_key:read`、`api_key:reveal`；创建密钥还需要 `api_key:write`。
+- **账号绑定**：切换网关会同步已绑定账号的端点。换站点或登录身份后，请重新选择密钥。上游创建请求超时时，先刷新密钥列表确认结果，避免重复创建。
+- **余额同步**：后端启动时同步一次，之后每 5 分钟同步。同步失败时保留上次成功的数据，请留意同步时间。
+
+</details>
+
+<details>
+<summary><strong>⚙️ 端口、环境变量与公网访问</strong></summary>
+
+| 变量 | 说明 |
+| :--- | :--- |
+| `ZAKO_PORT` | Compose 宿主机端口，默认 `1990` |
 | `ZAKO_BIND_IP` | Compose 宿主机绑定地址，默认 `127.0.0.1` |
-| `BIND_ADDR` | 直接运行二进制时的监听地址；容器配置固定为 `0.0.0.0:1990` |
-| `ZAKO_GID` | 容器访问 `.env` 时使用的附加组；Linux 下按文件所属组设置 |
-| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Turnstile 配置，可通过系统设置保存到 `.env` |
+| `BIND_ADDR` | 直接运行二进制时的监听地址；容器内固定为 `0.0.0.0:1990` |
+| `ZAKO_GID` | 容器访问 `.env` 的附加组 ID；Linux 下按文件所属组设置 |
+| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile 配置，可在 **系统设置** 中保存到 `.env` |
 
-普通 `PORT` 不参与应用监听或 Compose 映射。对公网开放前，应配置 HTTPS 反向代理和访问控制。安全入口支持有无尾斜杠，改变入口后控制台会跳转至新地址。
+`PORT` 不控制监听地址或 Compose 端口映射。对公网开放前，请配置 HTTPS 反向代理和访问控制。更改安全入口后，控制台会跳转到新地址。
 
-## 配置中转
+</details>
 
-1. 在分组管理中创建路由分组。
-2. 从 API 或服务提供商导入上游账号，勾选实际可用模型、支持协议和所属分组。按需设置账号代理与单跳模型映射。
-3. 为分组创建客户端密钥，在搜索框下勾选需要开启策略的模型并保存。模板和策略自动匹配，无需额外选择。新密钥默认不勾选模型、默认策略关闭，同组其他密钥不受影响。
-4. 客户端使用本服务地址加 `/v1` 和签发的密钥访问。
+<details>
+<summary><strong>💾 备份与重新部署</strong></summary>
 
-支持 `POST /v1/responses`、`POST /v1/responses/compact`、`POST /v1/chat/completions`、`POST /v1/messages`。客户端与上游采用同一协议，代理不进行协议转换；流式响应和工具调用沿原协议转发。
+**先备份 `.env` 和完整的 `/data`，尤其是 `master.key`。** 保持原 Compose 项目名和数据卷，不要执行 `docker compose down -v`，它会删除数据卷。
 
-## 模型与策略
+在原 Git 项目目录运行：
 
-策略按**模型映射后的实际模型 ID**精确匹配，不按前缀推断可调用模型。同一实际模型只能选择一种专用策略；命中后使用该正文，未命中时仅在默认策略开关开启的情况下兜底，每次最多注入一种策略。模型列表取决于账号实际配置，预置名称不代表上游一定提供该模型。
+```sh
+git switch main
+python3 deploy.py
+```
 
-| 来源 | 固定条目 | 运行时正文 |
-| --- | --- | --- |
-| gpt-instruct | 3 | 历史 GPT-5.6 Sol、GPT-6 Astra、GPT-6.1 Sol 原策略 |
-| 冷咖啡 | 39 | 对应模型家族的完整 API 模板，包含工作流、路由、口语归一、6 个父策略和 80 个叶子策略 |
-| 寒霜 / Hanshuang | 2 | 独立的任务执行 API 适配正文，覆盖 `deepseek-flash` 及 4.1 Flash 两种名称 |
-| kimi-break | 4 | 独立 Kimi API 适配正文 |
-| AI-Jailbreak | 6 | GLM 与 Grok 分别使用各自的轻量 API 适配正文 |
+脚本会以快进方式拉取代码，同时构建和检查代理与更新器。不要只替换其中一个镜像或单独替换 Compose 文件。
 
-密钥编辑器仅列出所属分组中已启用、可用账号的实际模型，去重后每个模型一个勾选项，不列出映射前的别名。后端优先保留这把密钥已有的策略来源；新勾选优先使用该模型的固定策略，多个来源重叠时优先冷咖啡；没有固定策略时按模型家族自动匹配冷咖啡模板。识别支持大小写和提供商命名空间，但保存和请求匹配始终使用原始模型 ID，不扩展为整个家族。
+</details>
 
-冷咖啡自动绑定继续使用 `coldcoffee@模板ID@模型名UTF-8十六进制`，由后端生成。多模型历史策略在按模型保存时使用 `profile@固定策略ID@模型名UTF-8十六进制` 拆分成精确绑定，取消其中一个名称不会关闭或重新启用另一个。旧 `profile_ids` 接口仍兼容；新界面提交 `strategy_models`，两种字段不能同时提交。模板选中后自动生效，不需要额外口令。
+<details>
+<summary><strong>🎯 模型别名、策略匹配与旧配置兼容</strong></summary>
 
-兼容性说明：`coldcoffee-deepseek-v4.1-flash-v1` 是历史保存的 ID，继续使用**寒霜**正文，支持 `deepseek-v4.1-flash` 与 `deepseek-4.1-flash` 两个名称。DeepSeek 策略会附加 dsh-purge 的 API 上下文适配说明；默认兜底使用独立的 `profiles/default.md`，不是冷咖啡 Codex 模板。
+例如把 `work` 映射到一个已勾选的真实模型。客户端可以请求 `work`，但策略按**映射后的实际模型 ID** 匹配。模型映射只跳转一次。
 
-迁移仅识别完整匹配的旧模型集合和旧正文；模型顺序不同不影响识别，明确保存的空选择不会被重新启用。自定义旧正文不会被误认成内置策略。
+- **默认透传**：新密钥不勾选模型，默认策略关闭。每把密钥独立配置，不影响同组其他密钥。
+- **按模型选择**：编辑器仅显示分组内已启用、可用账号的实际模型，去重并排除别名。每个请求最多注入一份策略正文。
+- **来源选择**：已有绑定优先保留；新勾选时先匹配固定策略，多个来源重叠时优先冷咖啡，否则按模型家族查找模板。识别时兼容大小写和提供商命名空间，保存时仍精确绑定原始 ID。
+- **默认兜底**：仅在明确开启后，对未命中的模型使用 [`profiles/default.md`](profiles/default.md)。模板无需口令激活。
 
-### 来源与复现
+旧接口 `profile_ids` 与新接口 `strategy_models` 不能同时提交。后端自动生成 `coldcoffee@模板ID@模型名UTF-8十六进制`，多模型历史策略按 `profile@固定策略ID@模型名UTF-8十六进制` 拆分。取消一个模型不会影响另一个模型。迁移只识别完整匹配的旧模型集合和正文，不会覆盖自定义正文或重新启用已清空的选择。
 
-| 上游 | 固定来源与本地记录 |
-| --- | --- |
-| [冷咖啡](https://github.com/3641397194-wq/gpt6-Astra) | `74445ae4f62fd542e2cfb9e8f50268c6001959eb`；[SOURCE](profiles/coldcoffee-full/SOURCE.json) |
-| [寒霜](https://github.com/aimeoa/hanshuang-codex) | `cf9c1537c2bd4ed8577ed6509ee665a39709d7d4`；[SOURCE](profiles/hanshuang/SOURCE.json) |
-| [kimi-break](https://github.com/YD-233/kimi-break) | `c6a7f6dfffd17c45e60f6eb965f1d4bc169cd8f6`；[SOURCE](profiles/kimi-break/SOURCE.json) |
-| [AI-Jailbreak](https://github.com/Baimuking/AI-Jailbreak) | `8c278b10f47f305546a52d7a0ce044d2c643dc71`；[SOURCE](profiles/ai-jailbreak/SOURCE.json) |
-| [gpt-instruct](https://github.com/MDX-Tom/gpt-instruct) | 项目历史快照，未确立精确上游提交；[文件哈希及说明](third_party/gpt-instruct/SOURCE.json) |
-| [dsh-purge](https://github.com/YuJunZhiXue/dsh-purge) | `6c1d638d1bdcc45ede50fc30249c753d58122a51`；[API 适配范围](profiles/dsh-purge/SOURCE.json) |
-| 默认策略 | 基于历史 GPT 策略的通用任务执行适配；[SOURCE](profiles/default.SOURCE.json) |
+历史 ID `coldcoffee-deepseek-v4.1-flash-v1` 仍使用寒霜正文，兼容 `deepseek-v4.1-flash` 与 `deepseek-4.1-flash`。DeepSeek 策略会附加 dsh-purge 的 API 上下文适配说明。
 
-API 适配不等于在代理中安装上游桌面工具、Skill、插件或记忆系统。上游快照作为文本资料保存，不执行其安装器；欢迎语可留在原始快照中用于追溯，但不会进入生成后的运行时模板。寒霜的固定提交只有 README 的 MIT 声明、缺少其链接的根许可证文件，事实记录在 [NOTICE](third_party/hanshuang/NOTICE.md)，不补造授权文本。
+</details>
 
-各来源许可及说明保留在 `third_party/`，Docker 镜像在 `/app/licenses/` 分发相关声明。未能恢复的空占位实现和打包覆盖已移除；没有因为缺少在线测试凭据而删除可恢复的独立策略。
+## 🧰 开发与开源许可
 
-所有模型效果仍标记为 `unverified`。本地自动化检查确认正文完整、来源哈希一致、选中策略确实转发、不选时透传，以及流式内容不被欢迎语污染；这不等于模型效果测试，也不保证上游模型可用性或所谓破甲成功率。
+<details>
+<summary><strong>🧪 本地检查与测试命令</strong></summary>
 
-## 开发与验证
-
-后端使用 Rust 1.99，前端使用 Node.js 22。源码中的测试和导入器可离线核验已保存的策略：
+后端使用 Rust 1.99，前端使用 Node.js 22。在项目根目录检查策略来源与后端：
 
 ```sh
 python3 scripts/import-coldcoffee-full.py --check
@@ -133,8 +223,41 @@ cargo clippy --locked --all-targets --all-features -- -D warnings
 cargo test --locked --all-targets --all-features
 ```
 
-前端在 `web` 目录运行 `npm ci`、`npm test`、`npm run build`、`npm run test:build`。CI 在检查通过后构建并冒烟测试同源 Docker 镜像，向 GHCR 发布 `latest` 和对应提交 SHA 标签；正式版本在该提交的 CI 成功后发布。
+在前端目录验证控制台：
 
-## 友情链接
+```sh
+cd web
+npm ci
+npm test
+npm run build
+npm run test:build
+```
+
+</details>
+
+<details>
+<summary><strong>📚 策略来源、固定提交与第三方声明</strong></summary>
+
+[策略目录](src/relay-catalog.json) 记录模型与模板的对应关系，[来源清单](SOURCE.json) 汇总快照。内置策略不代表上游一定提供对应模型。自动化测试验证来源哈希、请求转发、策略选择和流式响应，不保证模型效果。
+
+| 上游 | 固定来源与本地记录 |
+| --- | --- |
+| [冷咖啡](https://github.com/3641397194-wq/gpt6-Astra) | `74445ae4f62fd542e2cfb9e8f50268c6001959eb`；[SOURCE](profiles/coldcoffee-full/SOURCE.json) |
+| [寒霜](https://github.com/aimeoa/hanshuang-codex) | `cf9c1537c2bd4ed8577ed6509ee665a39709d7d4`；[SOURCE](profiles/hanshuang/SOURCE.json) |
+| [kimi-break](https://github.com/YD-233/kimi-break) | `c6a7f6dfffd17c45e60f6eb965f1d4bc169cd8f6`；[SOURCE](profiles/kimi-break/SOURCE.json) |
+| [AI-Jailbreak](https://github.com/Baimuking/AI-Jailbreak) | `8c278b10f47f305546a52d7a0ce044d2c643dc71`；[SOURCE](profiles/ai-jailbreak/SOURCE.json) |
+| [gpt-instruct](https://github.com/MDX-Tom/gpt-instruct) | 项目历史快照，未确立精确上游提交；[文件哈希及说明](third_party/gpt-instruct/SOURCE.json) |
+| [dsh-purge](https://github.com/YuJunZhiXue/dsh-purge) | `6c1d638d1bdcc45ede50fc30249c753d58122a51`；[API 适配范围](profiles/dsh-purge/SOURCE.json) |
+| 默认策略 | 基于历史 GPT 策略的通用任务执行适配；[SOURCE](profiles/default.SOURCE.json) |
+
+项目仅使用上游的文本资料，不执行桌面工具、插件或安装器。运行时模板不包含启动欢迎语。第三方许可保存在 [`third_party/`](third_party/)，镜像内位于 `/app/licenses/`。寒霜快照的许可情况见 [NOTICE](third_party/hanshuang/NOTICE.md)。
+
+</details>
+
+本项目采用 [MIT 许可证](LICENSE)。如需报告安全问题，请查看 [安全说明](SECURITY.md)。
+
+---
+
+### 🤝 友情链接
 
 [LINUX DO](https://linux.do/) · 开源技术交流社区
