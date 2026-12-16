@@ -134,3 +134,7 @@ cargo test --locked --all-targets --all-features
 ```
 
 前端在 `web` 目录运行 `npm ci`、`npm test`、`npm run build`、`npm run test:build`。CI 在检查通过后构建并冒烟测试同源 Docker 镜像，向 GHCR 发布 `latest` 和对应提交 SHA 标签；正式版本在该提交的 CI 成功后发布。
+
+## 友情链接
+
+[LINUX DO](https://linux.do/) · 开源技术交流社区
