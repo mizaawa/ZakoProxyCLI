@@ -43,7 +43,7 @@ async fn request(
         .next()
         .unwrap()
         .to_owned();
-    let bytes = to_bytes(response.into_body(), 2 * 1024 * 1024)
+    let bytes = to_bytes(response.into_body(), 16 * 1024 * 1024)
         .await
         .unwrap();
     let body =
@@ -366,3 +366,6 @@ async fn invalid_selections_fail_without_mutation_or_implicit_fallback() {
     .await;
     assert_eq!(state.store.config().unwrap().keys[0].profile_ids, before);
 }
+
+#[path = "strategy_models/prompts.rs"]
+mod prompts;

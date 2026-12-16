@@ -176,6 +176,13 @@ export type RequestLogExport = {
   retention_days: number;
   logs: RequestLog[];
 };
+export type PromptPreset = { id: string; name: string; content: string };
+export type KeyPrompts = {
+  custom_instruction: string;
+  custom_instruction_enabled: boolean;
+  custom_presets: PromptPreset[];
+  prompt_revision: number;
+};
 export type RelayKey = {
   id: string;
   name: string;
@@ -183,6 +190,8 @@ export type RelayKey = {
   enabled: boolean;
   profile_ids: string[];
   default_strategy_enabled: boolean;
+  custom_instruction_enabled: boolean;
+  custom_preset_count: number;
   prefix: string;
   created_at: number;
   usage: Usage;
@@ -226,6 +235,7 @@ export type Profile = {
   name: string;
   model_family: string;
   models: string[];
+  instruction?: string;
   metadata?: {
     source_url: string;
     source_revision: string;

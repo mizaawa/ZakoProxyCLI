@@ -21,7 +21,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { api, copy, errorMessage, number, time, tokenCount } from "./api";
-import type { Account, Group, StrategyModel, ProviderBinding, ProxyTestResult, RelayKey, KeyInfo } from "./api";
+import type { Account, Group, StrategyModel, ProviderBinding, ProxyTestResult, RelayKey, KeyInfo, KeyPrompts } from "./api";
+import { PromptEditor } from "./PromptEditor";
+import { emptyPrompts, promptChanges, instructionError } from "./keyPrompts";
 import { selectedStrategyModels, toggleStrategyModel } from "./strategyModels";
 import {
   Badge,
@@ -1310,6 +1312,7 @@ export function KeysPage({ notify }: { notify: Notice }) {
                           <KeyRound size={18} />
                         </span>
                         <strong>{key.name}</strong>
+                        {key.custom_instruction_enabled && <Badge>自定义</Badge>}
                       </div>
                     </td>
                     <td>
@@ -1469,23 +1472,43 @@ type KeyEditorProps = Actions & {
 };
 function KeyEditor(props: KeyEditorProps) {
   const groups = useResource<Group[]>("/groups");
-  if (!groups.data) return (
-    <Modal title={props.relayKey ? "编辑密钥" : "创建 API 密钥"} onClose={props.onClose} wide>
-      <ResourceStatus queries={[groups]} label="密钥选项" />
+  const id = props.relayKey?.id;
+  const [attempt, setAttempt] = useState(0);
+  const [detail, setDetail] = useState<{ id: string; data?: KeyPrompts; error?: string }>();
+  // Editing requires a fresh snapshot. Never seed a failed request from the key list.
+  useEffect(() => {
+    if (!id) return;
+    const controller = new AbortController();
+    api<KeyPrompts>(`/keys/${encodeURIComponent(id)}/prompts`, "GET", undefined, controller.signal)
+      .then((data) => { if (!controller.signal.aborted) setDetail({ id, data }); })
+      .catch((error) => { if (!controller.signal.aborted) setDetail({ id, error: errorMessage(error) }); });
+    return () => controller.abort();
+  }, [id, attempt]);
+  const prompts = !id ? emptyPrompts : detail?.id === id ? detail.data : undefined;
+  if (!groups.data || !prompts) return (
+    <Modal title={id ? "编辑密钥" : "创建 API 密钥"} onClose={props.onClose} wide>
+      <div className="modal-body">
+        <ResourceStatus queries={[groups, {
+          data: prompts, error: detail?.id === id ? detail?.error ?? "" : "",
+          load: async () => { setDetail(undefined); setAttempt((n) => n + 1); },
+        }]} label="密钥选项" />
+      </div>
     </Modal>
   );
-  return <KeyForm {...props} groups={groups.data} />;
+  return <KeyForm key={id} {...props} groups={groups.data} initialPrompts={prompts} />;
 }
 
 function KeyForm({
   relayKey,
   groups,
+  initialPrompts,
   reload,
   notify,
   onClose,
   onCreated,
 }: KeyEditorProps & {
   groups: Group[];
+  initialPrompts: KeyPrompts;
 }) {
   const [name, setName] = useState(relayKey?.name || "");
   const [group, setGroup] = useState(
@@ -1496,6 +1519,8 @@ function KeyForm({
   const [defaultStrategyEnabled, setDefaultStrategyEnabled] = useState(
     relayKey?.default_strategy_enabled ?? false,
   );
+  const [prompts, setPrompts] = useState(initialPrompts);
+  const [selectionChanged, setSelectionChanged] = useState(false);
   const [profileSearch, setProfileSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -1529,6 +1554,8 @@ function KeyForm({
       return;
     }
     if (!optionsReady) return;
+    const invalid = instructionError(prompts);
+    if (invalid) { setError(invalid); return; }
     setBusy(true);
     setError("");
     try {
@@ -1539,8 +1566,9 @@ function KeyForm({
           name: name.trim(),
           group_id: group,
           enabled,
-          strategy_models: selectedModels,
+          ...((selectionChanged || relayKey?.group_id !== group) && { strategy_models: selectedModels }),
           default_strategy_enabled: defaultStrategyEnabled,
+          ...promptChanges(initialPrompts, prompts),
         },
       );
       reload();
@@ -1588,7 +1616,8 @@ function KeyForm({
         </div>
         {!groups.length && <ErrorBox message="请先创建分组" />}
         {selectedGroup && <ResourceStatus label="模型策略" queries={[optionsQuery]} />}
-        <fieldset className="form-fieldset profile-fieldset" disabled={busy || !selectedGroup || !optionsReady}>
+        <PromptEditor value={prompts} onChange={setPrompts} busy={busy} />
+        <fieldset className="form-fieldset profile-fieldset" disabled={busy || !selectedGroup || !optionsReady || prompts.custom_instruction_enabled}>
           <legend>
             破甲模型<span>{selectedModels.length} 个已选</span>
           </legend>
@@ -1623,6 +1652,7 @@ function KeyForm({
                     disabled={!item.profile_id}
                     checked={selectedModels.includes(item.model)}
                     onChange={(event) => {
+                      setSelectionChanged(true);
                       setModels(toggleStrategyModel(options, selectedModels, item.model, event.target.checked));
                     }}
                   />

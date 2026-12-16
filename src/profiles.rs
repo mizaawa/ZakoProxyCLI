@@ -433,7 +433,10 @@ pub(crate) fn legacy_profile(models: &[String], text: &str) -> Option<&'static P
     all().iter().find(|p| p.id == old.id)
 }
 
-pub fn instruction(group: &Group, model: &str) -> Option<&'static str> {
+pub fn instruction<'a>(group: &'a Group, model: &str) -> Option<&'a str> {
+    if !group.custom_instruction.trim().is_empty() {
+        return Some(group.custom_instruction.as_str());
+    }
     group
         .profile_ids
         .iter()

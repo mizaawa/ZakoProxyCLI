@@ -7,6 +7,9 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, path::Path, sync::Mutex};
 
+mod prompts;
+pub(crate) use prompts::PromptPatch;
+
 pub type Result<T> = std::result::Result<T, String>;
 pub fn now() -> i64 {
     chrono::Utc::now().timestamp()
@@ -33,6 +36,8 @@ pub struct Group {
     pub profile_ids: Vec<String>,
     #[serde(default, skip_serializing)]
     pub default_strategy_enabled: bool,
+    #[serde(default, skip_serializing)]
+    pub custom_instruction: String,
     #[serde(default)]
     pub description: String,
 }
@@ -75,6 +80,7 @@ impl From<GroupInput> for Group {
             name: input.name,
             profile_ids,
             default_strategy_enabled: input.default_strategy_enabled,
+            custom_instruction: String::new(),
             description: input.description,
         }
     }
@@ -326,7 +332,7 @@ fn write_config(db: &Connection, config: &Config) -> Result<()> {
     .map_err(|e| e.to_string())?;
     Ok(())
 }
-fn clear_legacy_turnstile_settings(db: &Connection) -> Result<()> {
+fn migrate_inline_settings(store: &Store, db: &Connection) -> Result<()> {
     let Some(value) = db
         .query_row("SELECT value FROM config WHERE id=1", [], |row| {
             row.get::<_, String>(0)
@@ -337,6 +343,7 @@ fn clear_legacy_turnstile_settings(db: &Connection) -> Result<()> {
         return Ok(());
     };
     let mut config: Value = serde_json::from_str(&value).map_err(|e| e.to_string())?;
+    store.migrate_prompts(db, &config)?;
     let removed = config
         .get_mut("settings")
         .and_then(Value::as_object_mut)
@@ -398,22 +405,26 @@ impl Store {
         };
         let cipher =
             Aes256Gcm::new_from_slice(&key).map_err(|_| "Invalid master.key".to_owned())?;
-        let mut db = Connection::open(dir.join("zako.db")).map_err(|e| e.to_string())?;
+        let db = Connection::open(dir.join("zako.db")).map_err(|e| e.to_string())?;
         db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
             CREATE TABLE IF NOT EXISTS config (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, expires INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, timestamp INTEGER NOT NULL, value TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS requests_time ON requests(timestamp);") .map_err(|e| e.to_string())?;
+        let store = Self {
+            db: Mutex::new(db),
+            cipher,
+        };
+        let mut db = store.db.lock().map_err(|e| e.to_string())?;
         let tx = db.transaction().map_err(|e| e.to_string())?;
-        clear_legacy_turnstile_settings(&tx)?;
+        prompts::initialize(&tx)?;
+        migrate_inline_settings(&store, &tx)?;
         let config = read_config(&tx)?;
         write_config(&tx, &config)?;
         prune_logs(&tx, config.settings.retention_days)?;
         tx.commit().map_err(|e| e.to_string())?;
-        Ok(Self {
-            db: Mutex::new(db),
-            cipher,
-        })
+        drop(db);
+        Ok(store)
     }
     pub fn seal(&self, plain: &str) -> Result<String> {
         let mut nonce = [0u8; 12];
@@ -442,10 +453,16 @@ impl Store {
         read_config(&db)
     }
     pub fn update<T>(&self, change: impl FnOnce(&mut Config) -> Result<T>) -> Result<T> {
+        self.update_with(|cfg, _| change(cfg))
+    }
+    fn update_with<T>(
+        &self,
+        change: impl FnOnce(&mut Config, &Connection) -> Result<T>,
+    ) -> Result<T> {
         let mut db = self.db.lock().map_err(|e| e.to_string())?;
         let tx = db.transaction().map_err(|e| e.to_string())?;
         let mut cfg = read_config(&tx)?;
-        let result = change(&mut cfg)?;
+        let result = change(&mut cfg, &tx)?;
         write_config(&tx, &cfg)?;
         prune_logs(&tx, cfg.settings.retention_days)?;
         tx.commit().map_err(|e| e.to_string())?;

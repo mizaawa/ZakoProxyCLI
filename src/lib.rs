@@ -185,6 +185,7 @@ pub fn app(state: Shared) -> Router {
             put(api::update_key).delete(api::delete_key),
         )
         .route("/api/keys/{id}/reveal", post(api::reveal_key))
+        .route("/api/keys/{id}/prompts", get(api::key_prompts))
         .route(
             "/api/providers",
             get(providers::list).post(providers::create),
@@ -217,6 +218,7 @@ pub fn app(state: Shared) -> Router {
         .route("/api/logs", get(api::logs).delete(api::delete_logs))
         .route("/api/logs/export", get(api::export_logs))
         .route("/api/profiles", get(api::profiles))
+        .route("/api/profiles/{id}", get(api::profile_detail))
         .route("/api/profile-templates", get(api::profile_templates))
         .route("/api/strategy-models", get(api::strategy_models))
         .route("/api/models/discover", post(api::discover))

@@ -495,6 +495,10 @@ async fn forward(state: Shared, headers: HeaderMap, body: Value, protocol: &str)
     let policy = Group {
         profile_ids: key.profile_ids.clone(),
         default_strategy_enabled: key.default_strategy_enabled,
+        custom_instruction: match state.store.active_instruction(&key.id) {
+            Ok(text) => text,
+            Err(_) => return error(StatusCode::INTERNAL_SERVER_ERROR, "Key policy unavailable"),
+        },
         ..Default::default()
     };
     let model = body

@@ -1,0 +1,28 @@
+.prompt-editor, .prompt-library {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+}
+.prompt-editor.form-fieldset {
+  padding: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+}
+.prompt-editor .field-hint { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
+.prompt-editor textarea, .prompt-editor select, .prompt-editor input:not([type=checkbox]) {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+.prompt-editor textarea { resize: vertical; line-height: 1.55; }
+.prompt-editor textarea[readonly] { color: var(--muted); }
+.prompt-expand { justify-self: start; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.prompt-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.prompt-actions > .button { flex: 1 1 auto; }
+.prompt-editor:has([role=switch]:checked) + .profile-fieldset:disabled .profile-option { cursor: default; }
+@media (max-width: 560px) {
+  .prompt-actions { flex-direction: column; }
+  .prompt-editor .button, .prompt-expand { min-height: 44px; }
+  .prompt-editor input, .prompt-editor textarea, .prompt-editor select { font-size: 16px; }
+}

@@ -792,19 +792,34 @@ pub async fn keys(
 ) -> ApiResult<Value> {
     auth(&s, &h)?;
     let c = s.store.config()?;
+    let prompts = s.store.prompt_summaries()?;
     let usage = if query.usage != Some(false) && !c.keys.is_empty() {
         Some(s.store.usage_by_key()?)
     } else {
         None
     };
     Ok(Json(Value::Array(c.keys.iter().map(|k| {
-        let mut key = json!({"id":k.id,"name":k.name,"group_id":k.group_id,"profile_ids":k.profile_ids,"default_strategy_enabled":k.default_strategy_enabled,"prefix":k.prefix,"enabled":k.enabled,"created_at":k.created_at});
+        let (active, count) = prompts.get(&k.id).copied().unwrap_or_default();
+        let mut key = json!({"id":k.id,"name":k.name,"group_id":k.group_id,"profile_ids":k.profile_ids,"default_strategy_enabled":k.default_strategy_enabled,"custom_instruction_enabled":active,"custom_preset_count":count,"prefix":k.prefix,"enabled":k.enabled,"created_at":k.created_at});
         if let Some(usage) = &usage {
             key["usage"] = json!(usage.get(&k.id).cloned().unwrap_or_default());
         }
         key
     }).collect())))
 }
+pub async fn key_prompts(
+    State(s): State<Shared>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    auth(&s, &h)?;
+    if !s.store.config()?.keys.iter().any(|key| key.id == id) {
+        return Err(ApiError(StatusCode::NOT_FOUND, "Key not found".into()));
+    }
+    let details = s.store.key_prompts(&id)?;
+    Ok(([(header::CACHE_CONTROL, "no-store")], Json(details)))
+}
+
 #[derive(Deserialize)]
 pub struct KeyInput {
     name: String,
@@ -815,6 +830,8 @@ pub struct KeyInput {
     strategy_models: Option<Vec<String>>,
     #[serde(default, deserialize_with = "explicit_default_strategy")]
     default_strategy_enabled: Option<bool>,
+    #[serde(flatten)]
+    prompts: crate::store::PromptPatch,
     #[serde(default = "key_enabled")]
     enabled: bool,
 }
@@ -925,13 +942,15 @@ fn resolve_key_profiles(
 pub async fn create_key(
     State(s): State<Shared>,
     h: HeaderMap,
-    Json(input): Json<KeyInput>,
+    Json(mut input): Json<KeyInput>,
 ) -> ApiResult<Value> {
     auth(&s, &h)?;
     name(&input.name)?;
+    let prompts = std::mem::take(&mut input.prompts);
     let key = token("sk-zako-");
+    let key_id = id();
     let mut k = ApiKey {
-        id: id(),
+        id: key_id.clone(),
         name: input.name.clone(),
         group_id: input.group_id.clone(),
         profile_ids: Vec::new(),
@@ -942,28 +961,38 @@ pub async fn create_key(
         enabled: input.enabled,
         created_at: now(),
     };
-    s.store.update(|c| {
+    s.store.update_key(&key_id, prompts, |c| {
         k.profile_ids = resolve_key_profiles(c, &input, &[])?;
-        c.keys.push(k.clone());
+        c.keys.push(k);
         Ok(())
     })?;
-    Ok(Json(json!({"id":k.id,"key":key})))
+    Ok(Json(json!({"id":key_id,"key":key})))
 }
 pub async fn update_key(
     State(s): State<Shared>,
     h: HeaderMap,
     Path(id): Path<String>,
-    Json(input): Json<KeyInput>,
+    Json(mut input): Json<KeyInput>,
 ) -> ApiResult<Value> {
     auth(&s, &h)?;
     name(&input.name)?;
-    s.store.update(|c| {
+    let prompts = std::mem::take(&mut input.prompts);
+    s.store.update_key(&id, prompts, |c| {
         let existing = c
             .keys
             .iter()
             .find(|key| key.id == id)
             .ok_or("Key not found")?;
-        let selected = resolve_key_profiles(c, &input, &existing.profile_ids)?;
+        // Editing a draft must not silently prune bindings for an offline model.
+        // A group change or explicit selection still goes through normal validation.
+        let selected = if input.strategy_models.is_none()
+            && input.profile_ids.is_none()
+            && input.group_id == existing.group_id
+        {
+            existing.profile_ids.clone()
+        } else {
+            resolve_key_profiles(c, &input, &existing.profile_ids)?
+        };
         let k = c
             .keys
             .iter_mut()
@@ -986,10 +1015,7 @@ pub async fn delete_key(
     Path(id): Path<String>,
 ) -> ApiResult<Value> {
     auth(&s, &h)?;
-    s.store.update(|c| {
-        c.keys.retain(|k| k.id != id);
-        Ok(())
-    })?;
+    s.store.delete_key(&id)?;
     Ok(Json(json!({"ok":true})))
 }
 pub async fn reveal_key(
@@ -1384,6 +1410,17 @@ pub async fn profiles(
     }
     Ok(Json(json!(catalog)))
 }
+pub async fn profile_detail(
+    State(s): State<Shared>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Value> {
+    auth(&s, &h)?;
+    let profile = profiles::find(&id)
+        .ok_or_else(|| ApiError(StatusCode::NOT_FOUND, "Profile not found".into()))?;
+    Ok(Json(json!(profile)))
+}
+
 pub async fn profile_templates(State(s): State<Shared>, h: HeaderMap) -> ApiResult<Value> {
     auth(&s, &h)?;
     Ok(Json(json!(profiles::templates())))
