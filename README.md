@@ -265,9 +265,3 @@ npm run test:build
 </details>
 
 本项目采用 [MIT 许可证](LICENSE)。如需报告安全问题，请查看 [安全说明](SECURITY.md)。
-
----
-
-### 🤝 友情链接
-
-[LINUX DO](https://linux.do/) · 开源技术交流社区
