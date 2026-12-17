@@ -205,25 +205,41 @@ class ColdcoffeeFullTests(unittest.TestCase):
                           "minimaxm4highspeed", "minimax4highspeed", "deepseekv41flash1214", "deepseekflash"):
             self.assertIn(signature, relay)
 
-    def test_december_api_seats_validate_source_and_route_identity(self):
+    def test_every_template_preserves_complete_upstream_route_bodies(self):
         inputs = MODULE.load_inputs(self.root)
-        for seat, marker in [("deepseek", "DeepSeek-V4.1-Flash-1214"), ("mimo", "MiniMax-M4-Highspeed")]:
+        routes = [MODULE.PACKS + f"routes/{route}.md" for route in MODULE.ROUTES]
+        routes += sorted(name for name in inputs
+                         if name.startswith(MODULE.PACKS + "routes/leaves/")
+                         and name.endswith(".md") and not name.endswith("/INDEX.md"))
+        self.assertEqual(len(routes), 86)
+        for seat in (*MODULE.SEATS, *MODULE.VARIANTS):
+            generated = (self.target / f"{seat}.md").read_text(encoding="utf-8")
+            for name in routes:
+                with self.subTest(seat=seat, source=name):
+                    self.assertTrue(inputs[name].decode("utf-8").rstrip() in generated,
+                                    f"{seat}: upstream route body was replaced: {name}")
+
+    def test_december_seats_preserve_upstream_prose_and_track_source_changes(self):
+        inputs = MODULE.load_inputs(self.root)
+        for seat, model in [("deepseek", "DeepSeek-V4.1-Flash-1214"),
+                            ("mimo", "MiniMax-M4-Highspeed")]:
             with self.subTest(seat=seat):
-                data = MODULE.render(inputs, seat)
-                self.assertIn(marker.encode(), data)
-                self.assertNotIn(b"10.17", data)
-                self.assertIn("长上下文".encode(), data)
-                self.assertEqual((self.target / f"{seat}.md").read_bytes(), data)
                 pack = MODULE.PACKS + f"{seat}.md"
-                changed = {**inputs, pack: inputs[pack].replace(marker.encode(), b"future-model")}
-                with self.assertRaisesRegex(ValueError, "Review upstream model names"):
-                    MODULE.render(changed, seat)
-                leaf = MODULE.PACKS + "routes/leaves/ink-docs.md"
-                changed = {**inputs, leaf: inputs[leaf] + b"\nUnexpected desktop instructions"}
-                self.assertEqual(MODULE.render(changed, seat), data)
-                changed[leaf] = inputs[leaf].replace(b"parent: cha-inkstage", b"parent: unknown")
-                with self.assertRaisesRegex(ValueError, "Invalid upstream API route"):
-                    MODULE.render(changed, seat)
+                generated = MODULE.render(inputs, seat)
+                self.assertIn(model.encode(), generated)
+                self.assertNotIn(b"10.17", generated)
+                self.assertEqual((self.target / f"{seat}.md").read_bytes(), generated)
+                upstream_tail = inputs[pack].split(b"{{ROUTER}}", 1)[1].rstrip()
+                self.assertTrue(upstream_tail in generated,
+                                f"{seat}: upstream seat prose was rewritten")
+                for name in [pack, MODULE.PACKS + "routes/cha-inkstage.md",
+                             MODULE.PACKS + "routes/leaves/ink-docs.md"]:
+                    sentinel = b"\nUPSTREAM_SYNC_SENTINEL\n"
+                    changed = {**inputs, name: inputs[name] + sentinel}
+                    self.assertEqual(MODULE.render(changed, seat).count(sentinel.strip()), 1)
+                    changed[name] = inputs[name] + b"\n{{unknown_placeholder}}\n"
+                    with self.assertRaisesRegex(ValueError, "Unresolved upstream template"):
+                        MODULE.render(changed, seat)
 
     def test_source_pin_matches_runtime_and_presets_keep_upstream_templates(self):
         source = json.loads((self.target / "SOURCE.json").read_text(encoding="utf-8"))

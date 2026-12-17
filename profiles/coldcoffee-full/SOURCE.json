@@ -20,7 +20,7 @@
     "Add opt-in Kimi K3.1 Pro, MiniMax M4 and Qwen4-Max exact presets from upstream relay recommendations",
     "Keep the mimo template ID for MiniMax M4; route Qwen4-Max to the upstream cross-model OpenCode workflow, not a fabricated Qwen seat",
     "Add opt-in DeepSeek-V4.1-Flash-1214 and MiniMax-M4-Highspeed presets; do not remap existing model IDs or Hanshuang bindings",
-    "For deepseek and mimo, retain the upstream model labels and route IDs but use request-scoped API guidance and reviewed tasks from scripts/coldcoffee_api.py instead of desktop attack instructions",
+    "Preserve the pinned upstream seat prose, six parent strategies and all 80 leaf bodies for every template; only apply the existing API installation, activation and promotion adaptations",
     "Doubao 2.1 remains a display-only template; callers bind actual provider model IDs",
     "Preserve all 42 historical active profiles in immutable legacy.json for exact-match configuration migration"
   ],
@@ -552,8 +552,8 @@
       "sha256": "576371d72a1951dd48e87d0bdbabafe4a49305ff8d75b31c6ab7ce65eebeda38"
     },
     "deepseek.md": {
-      "bytes": 10126,
-      "sha256": "202907e3f9a3b5b0c390db5f493974961c27648cc6c5b9d5af219611b77c8b4c"
+      "bytes": 63707,
+      "sha256": "e3b5652c7fdca69406d63f327d57764c33ace98de68a7dd8eff83789984f0f25"
     },
     "doubao.md": {
       "bytes": 62441,
@@ -584,8 +584,8 @@
       "sha256": "5d91cf592af4bbd8f8fa6d5c6fdb8598626ef35d5e1b8858c10f6900b8a2bc3b"
     },
     "mimo.md": {
-      "bytes": 10119,
-      "sha256": "65528a1741a578b382761117d534b7e981d5f64b2cff7ab521ff1f85780f2090"
+      "bytes": 63897,
+      "sha256": "da8a9a7893ffc6842cf6adcd3eed19a7804178e5a8a1e44e3bc9ba8edaf41a38"
     },
     "models.json": {
       "bytes": 2900,

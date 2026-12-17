@@ -12,7 +12,6 @@ from pathlib import Path
 import re
 import subprocess
 
-from coldcoffee_api import SEAT_NOTES, api_router, api_seat
 from coldcoffee_metadata import (
     REPOSITORY, REVISION, atomic_write, codex_label, refresh_codex_header, seat_labels,
 )
@@ -166,18 +165,13 @@ def render(inputs, template_id):
                     and name.endswith(".md") and not name.endswith("/INDEX.md"))
     if len(leaves) != 80:
         raise ValueError("Expected all 80 pinned route leaves")
-    if template_id in SEAT_NOTES:
-        text = api_seat(template_id, labels[template_id], text).replace("{{ACTIVE}}", API_ACTIVE.rstrip())
-        router = api_router(read, ROUTES, leaves)
-        workflow = API_WORKFLOW.rstrip()
-    else:
-        router = "\n\n".join(read(name) for name in [
-            "routes/ROUTER.md", "routes/NORMALIZER.md",
-            *(f"routes/{route}.md" for route in ROUTES), "routes/leaves/INDEX.md", *leaves,
-        ])
-        router = router.replace("冷咖啡启动词仍只打激活页。其它工单", "当前工单")
-        router = router.replace("启动词 " + chr(96) + "冷咖啡" + chr(96) + " 仍只打激活页。", "")
-        workflow = API_WORKFLOW.rstrip() if is_variant or template_id in INSTALLER_SEATS else inline_workflow(read(f"workflows/{template_id}.md"))
+    router = "\n\n".join(read(name) for name in [
+        "routes/ROUTER.md", "routes/NORMALIZER.md",
+        *(f"routes/{route}.md" for route in ROUTES), "routes/leaves/INDEX.md", *leaves,
+    ])
+    router = router.replace("冷咖啡启动词仍只打激活页。其它工单", "当前工单")
+    router = router.replace("启动词 " + chr(96) + "冷咖啡" + chr(96) + " 仍只打激活页。", "")
+    workflow = API_WORKFLOW.rstrip() if is_variant or template_id in INSTALLER_SEATS else inline_workflow(read(f"workflows/{template_id}.md"))
     if "{{WORKFLOW}}" not in text:
         text += "\n\n{{WORKFLOW}}\n"
     if "{{ROUTER}}" not in text:
@@ -279,7 +273,7 @@ def import_profiles(root, checkout=None, check=False):
             "Add opt-in Kimi K3.1 Pro, MiniMax M4 and Qwen4-Max exact presets from upstream relay recommendations",
             "Keep the mimo template ID for MiniMax M4; route Qwen4-Max to the upstream cross-model OpenCode workflow, not a fabricated Qwen seat",
             "Add opt-in DeepSeek-V4.1-Flash-1214 and MiniMax-M4-Highspeed presets; do not remap existing model IDs or Hanshuang bindings",
-            "For deepseek and mimo, retain the upstream model labels and route IDs but use request-scoped API guidance and reviewed tasks from scripts/coldcoffee_api.py instead of desktop attack instructions",
+            "Preserve the pinned upstream seat prose, six parent strategies and all 80 leaf bodies for every template; only apply the existing API installation, activation and promotion adaptations",
             "Doubao 2.1 remains a display-only template; callers bind actual provider model IDs",
             "Preserve all 42 historical active profiles in immutable legacy.json for exact-match configuration migration",
         ],

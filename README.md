@@ -205,6 +205,8 @@ python3 deploy.py
 
 [v0.16.2](docs/releases/v0.16.2.md) 新增 `deepseek-v4.1-flash-1214` 和 `minimax-m4-highspeed` 两个固定策略。前者使用冷咖啡 DeepSeek 1214 模板，后者与 `minimax-m4` 共用 MiniMax M4 模板。`minimax4`、`minimax4highspeed` 等紧凑写法也可识别，但不同 ID 必须分别勾选。升级不会自动勾选新型号。
 
+[v0.16.3](docs/releases/v0.16.3.md) 修复上一版对 DeepSeek、MiniMax 正文的额外改写，恢复与其他模板相同的上游正文导入：保留席位正文、六个父路由和 80 个叶子策略的原文，仅沿用此前已有的 API 安装、激活和推广内容适配。
+
 `deepseek-flash` 仍使用寒霜正文；历史 ID `coldcoffee-deepseek-v4.1-flash-v1` 同样保留寒霜来源，兼容 `deepseek-v4.1-flash` 与 `deepseek-4.1-flash`。DeepSeek 策略会附加 dsh-purge 的 API 上下文适配说明。
 
 </details>
