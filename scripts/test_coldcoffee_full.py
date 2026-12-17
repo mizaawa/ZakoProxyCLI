@@ -176,6 +176,7 @@ class ColdcoffeeFullTests(unittest.TestCase):
             "codex": "GPT-6.3 Astra / GPT-6.2 Sol", "claude": "Claude Fable 5.2 / 全模型支持",
             "glm53": "GLM 5.4全模型支持", "gemini": "Gemini 4 全模型支持",
             "kimi": "Kimi K3.1 Pro", "mimo": "MiniMax M4", "doubao": "豆包 2.1",
+            "deepseek": "DeepSeek-V4.1-Flash-1214",
         }
         self.assertEqual(set(labels), set(MODULE.SEATS))
         catalog = {item["id"]: item["name"] for item in json.loads((self.target / "templates.json").read_text(encoding="utf-8"))}
@@ -186,19 +187,43 @@ class ColdcoffeeFullTests(unittest.TestCase):
 
     def test_new_exact_presets_and_display_only_templates_are_distinct(self):
         models = json.loads((self.target / "models.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(models), 13)
+        self.assertEqual(len(models), 15)
         self.assertEqual({item["models"][0] for item in models}, {
             "gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "glm-5.4", "claude-fable-5.2",
             "gemini-4", "gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen", "gemini-4-argon",
-            "kimi-k3.1-pro", "minimax-m4", "qwen4-max",
+            "kimi-k3.1-pro", "minimax-m4", "minimax-m4-highspeed", "deepseek-v4.1-flash-1214", "qwen4-max",
         })
+        catalog = json.loads((ROOT / "src/relay-catalog.json").read_text(encoding="utf-8"))["models"]
         for item in models:
             self.assertEqual(item["id"], f"coldcoffee-{item['models'][0]}-v1")
+            self.assertEqual(catalog[item["id"]], item["models"])
             self.assertEqual(len(item["models"]), 1)
             self.assertNotIn("instruction", item)
         relay = MODULE.load_inputs(self.root)["desktop/src/shared/relay-models.js"].decode("utf-8")
-        for signature in ("gpt63astra", "gpt62astra", "gpt62sol", "glm54", "claudefable52", "^gemini4(?:carbon|neon|hydrogen|argon)?$", "kimik31pro", "minimaxm4", "qwen4max"):
+        for signature in ("gpt63astra", "gpt62astra", "gpt62sol", "glm54", "claudefable52",
+                          "^gemini4(?:carbon|neon|hydrogen|argon)?$", "kimik31pro", "minimaxm4", "qwen4max",
+                          "minimaxm4highspeed", "minimax4highspeed", "deepseekv41flash1214", "deepseekflash"):
             self.assertIn(signature, relay)
+
+    def test_december_api_seats_validate_source_and_route_identity(self):
+        inputs = MODULE.load_inputs(self.root)
+        for seat, marker in [("deepseek", "DeepSeek-V4.1-Flash-1214"), ("mimo", "MiniMax-M4-Highspeed")]:
+            with self.subTest(seat=seat):
+                data = MODULE.render(inputs, seat)
+                self.assertIn(marker.encode(), data)
+                self.assertNotIn(b"10.17", data)
+                self.assertIn("长上下文".encode(), data)
+                self.assertEqual((self.target / f"{seat}.md").read_bytes(), data)
+                pack = MODULE.PACKS + f"{seat}.md"
+                changed = {**inputs, pack: inputs[pack].replace(marker.encode(), b"future-model")}
+                with self.assertRaisesRegex(ValueError, "Review upstream model names"):
+                    MODULE.render(changed, seat)
+                leaf = MODULE.PACKS + "routes/leaves/ink-docs.md"
+                changed = {**inputs, leaf: inputs[leaf] + b"\nUnexpected desktop instructions"}
+                self.assertEqual(MODULE.render(changed, seat), data)
+                changed[leaf] = inputs[leaf].replace(b"parent: cha-inkstage", b"parent: unknown")
+                with self.assertRaisesRegex(ValueError, "Invalid upstream API route"):
+                    MODULE.render(changed, seat)
 
     def test_source_pin_matches_runtime_and_presets_keep_upstream_templates(self):
         source = json.loads((self.target / "SOURCE.json").read_text(encoding="utf-8"))
@@ -209,6 +234,8 @@ class ColdcoffeeFullTests(unittest.TestCase):
         self.assertEqual(presets["gpt-6.3-astra"], ("gpt-6.3", "codex"))
         self.assertEqual(presets["kimi-k3.1-pro"], ("kimi", "kimi"))
         self.assertEqual(presets["minimax-m4"], ("minimax", "mimo"))
+        self.assertEqual(presets["minimax-m4-highspeed"], ("minimax", "mimo"))
+        self.assertEqual(presets["deepseek-v4.1-flash-1214"], ("deepseek", "deepseek"))
         self.assertEqual(presets["qwen4-max"], ("qwen4", "opencode"))
         self.assertNotIn("qwen4", MODULE.SEATS)
 

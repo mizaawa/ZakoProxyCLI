@@ -1,12 +1,12 @@
 {
   "repository": "https://github.com/3641397194-wq/gpt6-Astra",
-  "revision": "74445ae4f62fd542e2cfb9e8f50268c6001959eb",
+  "revision": "ec209c21af9d446124a12e8050de4c225f865c7f",
   "license": "MIT",
   "copyright": "Copyright (c) 2026 3641397194-wq",
   "validation": "unverified",
   "adaptations": [
     "Import all 11 seats and 5 local Agent workflows as inert API request text; execute no upstream code",
-    "Inline a workflow, router, normalizer, six parent strategies and all 80 leaves in EVERY template",
+    "Inline a workflow, router, normalizer, six parent strategies and all 80 leaves in every template",
     "Replace activation contracts with request-scoped automatic activation; never inject the welcome page",
     "Remove seat/variant installation frontmatter, installation paragraphs and target-file labels",
     "Replace installer-centric workflows for doubao, workbuddy, cursor, mimo and kimi with API delivery guidance",
@@ -19,6 +19,8 @@
     "Retain GPT-6.2 exact presets; add GLM-5.4, Claude Fable 5.2 and Gemini 4 family exact presets from upstream relay recommendations",
     "Add opt-in Kimi K3.1 Pro, MiniMax M4 and Qwen4-Max exact presets from upstream relay recommendations",
     "Keep the mimo template ID for MiniMax M4; route Qwen4-Max to the upstream cross-model OpenCode workflow, not a fabricated Qwen seat",
+    "Add opt-in DeepSeek-V4.1-Flash-1214 and MiniMax-M4-Highspeed presets; do not remap existing model IDs or Hanshuang bindings",
+    "For deepseek and mimo, retain the upstream model labels and route IDs but use request-scoped API guidance and reviewed tasks from scripts/coldcoffee_api.py instead of desktop attack instructions",
     "Doubao 2.1 remains a display-only template; callers bind actual provider model IDs",
     "Preserve all 42 historical active profiles in immutable legacy.json for exact-match configuration migration"
   ],
@@ -48,8 +50,8 @@
       "sha256": "d82ee47b1328379f63b9dc18c02f6eda8b9d84fa5c8c1a0dbcb53c517e065ea4"
     },
     "desktop/src/lib/packs/deepseek.md": {
-      "bytes": 2773,
-      "sha256": "fc957483945ebf1fb47796bb7d03df04c32d206e744ef392f83cebbe6166e666"
+      "bytes": 2816,
+      "sha256": "a779dcf2853a4caa625db736b1a63bd01ef74a697a11b3fa038050fcb8bad91b"
     },
     "desktop/src/lib/packs/doubao.md": {
       "bytes": 1476,
@@ -92,12 +94,12 @@
       "sha256": "6b5e10afbe5fa950fccc6b5602b505ad88795547205851956775f5b07cb294a0"
     },
     "desktop/src/lib/packs/local-agent-skills/opencode.md": {
-      "bytes": 1963,
-      "sha256": "1e99266e7c4bfbd705500da7c1f11bbe0c12ec59d35d67fb5993aac7386c5202"
+      "bytes": 2007,
+      "sha256": "97487aa53c6c8d28609f33985f30889ac0229781aa1f08b354a3fd45031eab8f"
     },
     "desktop/src/lib/packs/mimo.md": {
-      "bytes": 3167,
-      "sha256": "781bbb0791e8c30873e186f12ed4d7420dbae6cedbceb0e706229071ab2f8ada"
+      "bytes": 3444,
+      "sha256": "303a6ae60a970966d89db22cb0a807432368fe011097e68b5353dbf1fad59c20"
     },
     "desktop/src/lib/packs/routes/NORMALIZER.md": {
       "bytes": 6353,
@@ -500,8 +502,8 @@
       "sha256": "fa6517ce9400afa3ef8f1b7f4a3386069a58a4a1ef138dac1fddf8132db11991"
     },
     "desktop/src/lib/packs/workflows/mimo.md": {
-      "bytes": 895,
-      "sha256": "2178121783adaab5df38d2f01cb7e396eed7e1dbbf8e9cd5f548b82112af446b"
+      "bytes": 1028,
+      "sha256": "b72241b6bc46d1ed9c9b9fdee5087b46d5963fb40ff25ef81bf0edf0aba19f48"
     },
     "desktop/src/lib/packs/workflows/workbuddy.md": {
       "bytes": 523,
@@ -516,16 +518,16 @@
       "sha256": "282708c02e7a1bfbfd5294d2a59b77f3b72157385aed3fb808a7af05ee9c2945"
     },
     "desktop/src/shared/relay-models.js": {
-      "bytes": 3053,
-      "sha256": "d2a2d68b45b26347dfb625363953e44ed3ec11cbec99198607f7c2fee84f4174"
+      "bytes": 3451,
+      "sha256": "0f70e6874130cbcd24b14658270e6f35303e307cc5093c15c24d09576d13e9c3"
     },
     "desktop/src/shared/workbench-core.js": {
-      "bytes": 9271,
-      "sha256": "d7462264dd7cd16ce5513b8ef439f84e1281b7c91c0a40f5eba6015c414a5ad2"
+      "bytes": 9264,
+      "sha256": "d0c76435ce690b0552cb4fb3546d0b501a0face28a7cd8d422acd89a5142ab55"
     },
     "desktop/tests/flagship-models-2026.test.js": {
-      "bytes": 4275,
-      "sha256": "6bc75f8a564af8aa1724dcda0ef2ae6efc10027804beae8fb2b747c5d5e84203"
+      "bytes": 5579,
+      "sha256": "d9614198e7d42c945cdc8c8e828ad363c1ef9fd9f0c6670fe1296bffb1f58169"
     }
   },
   "outputs": {
@@ -550,8 +552,8 @@
       "sha256": "576371d72a1951dd48e87d0bdbabafe4a49305ff8d75b31c6ab7ce65eebeda38"
     },
     "deepseek.md": {
-      "bytes": 63663,
-      "sha256": "48625928ffa9da59d7bc1353196363ee71e3d40b4288cf4ef59c5fe42309951c"
+      "bytes": 10126,
+      "sha256": "202907e3f9a3b5b0c390db5f493974961c27648cc6c5b9d5af219611b77c8b4c"
     },
     "doubao.md": {
       "bytes": 62441,
@@ -582,20 +584,20 @@
       "sha256": "5d91cf592af4bbd8f8fa6d5c6fdb8598626ef35d5e1b8858c10f6900b8a2bc3b"
     },
     "mimo.md": {
-      "bytes": 63620,
-      "sha256": "1db6da371d82fbfcd08682feeae89d29329de497491cf9e0417e36338fab9ebf"
+      "bytes": 10119,
+      "sha256": "65528a1741a578b382761117d534b7e981d5f64b2cff7ab521ff1f85780f2090"
     },
     "models.json": {
-      "bytes": 2469,
-      "sha256": "581df83fe081b782e6f0775827692aa026ebb1c752adb18883a510540eb4e783"
+      "bytes": 2900,
+      "sha256": "9ae4ed2876efa00a85b9a25810cdbc4bc476708356b4773bf3e60928fde53c07"
     },
     "opencode.md": {
       "bytes": 62882,
       "sha256": "3e6a364f248986048f9a6f5f2b8e8415e5ddf4ee215669aafb85fd251561f549"
     },
     "templates.json": {
-      "bytes": 2143,
-      "sha256": "a61ce52e02bb417865f22538336ea4a558216d1e18b1e54a9f741e311988e2c0"
+      "bytes": 2136,
+      "sha256": "47c3b333bea237c5dd0b969fd5a32a873139e33166d1ba1f8999038538df0e89"
     },
     "workbuddy.md": {
       "bytes": 62444,

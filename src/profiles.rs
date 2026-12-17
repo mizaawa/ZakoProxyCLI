@@ -2,7 +2,7 @@ use crate::store::Group;
 use serde::{Deserialize, Serialize};
 use std::{borrow::Cow, collections::BTreeMap, sync::OnceLock};
 
-const COLDCOFFEE_REVISION: &str = "74445ae4f62fd542e2cfb9e8f50268c6001959eb";
+const COLDCOFFEE_REVISION: &str = "ec209c21af9d446124a12e8050de4c225f865c7f";
 const DEEPSEEK_API_ADAPTER: &str = include_str!("../profiles/dsh-purge/api-adapter.md");
 pub const DEFAULT_INSTRUCTION: &str = include_str!("../profiles/default.md");
 
@@ -115,6 +115,19 @@ pub fn templates() -> &'static [ProfileTemplate] {
 pub fn model_family(model: &str) -> Option<&'static str> {
     let lower = model.to_ascii_lowercase();
     let model = lower.rsplit('/').next()?;
+    // Only normalize the upstream relay's known aliases for family lookup.
+    // Fixed sources, saved bindings and provider requests still use the original ID.
+    if model.starts_with("minimax") || model.starts_with("deepseek") {
+        match model.replace(['-', '.', '_', ' '], "").as_str() {
+            "minimaxm4" | "minimax4" | "minimaxm4highspeed" | "minimax4highspeed" => {
+                return Some("minimax");
+            }
+            "deepseekv41flash1214" | "deepseekv41flash" | "deepseekflash" => {
+                return Some("deepseek");
+            }
+            _ => {}
+        }
+    }
     [
         "gpt-5.6",
         "gpt-6.3",
@@ -480,6 +493,12 @@ mod tests {
             ("kimi-new", "kimi"),
             ("doubao-new", "doubao"),
             ("MiniMax-M3.1", "mimo"),
+            ("minimax4", "mimo"),
+            ("minimax4highspeed", "mimo"),
+            ("MiniMaxM4", "mimo"),
+            ("provider/MiniMax_M4_Highspeed", "mimo"),
+            ("deepseek/DeepSeekV41Flash1214", "deepseek"),
+            ("DeepSeek_Flash", "deepseek"),
             ("workbuddy", "workbuddy"),
             ("cursor", "cursor"),
             ("grok-bot", "grok-bot"),
@@ -510,6 +529,9 @@ mod tests {
             "not-claude",
             "mygpt-6.2",
             "glmish",
+            "minimax4highspeed-other",
+            "minimax40",
+            "deepseekv41flash1214extra",
             "",
             " gpt-6",
             "gpt-6\n",
@@ -549,6 +571,39 @@ mod tests {
     }
 
     #[test]
+    fn deepseek_1214_keeps_previous_sources_and_binds_exactly_once() {
+        let model = "deepseek-v4.1-flash-1214";
+        let current = model_profile(model, &[]).unwrap();
+        assert_eq!(current.id, "coldcoffee-deepseek-v4.1-flash-1214-v1");
+        assert_eq!(current.models, [model]);
+        assert_eq!(current.metadata.as_ref().unwrap().variant, "deepseek");
+        assert!(current.instruction.contains("DeepSeek-V4.1-Flash-1214"));
+        assert_eq!(current.instruction.matches(DEEPSEEK_API_ADAPTER).count(), 1);
+        let old_binding = format!("coldcoffee@deepseek@{}", hex::encode(model));
+        let preserved = model_profile(model, std::slice::from_ref(&old_binding)).unwrap();
+        assert_eq!(preserved.id, old_binding);
+        assert_eq!(preserved.instruction, current.instruction);
+        let group = Group {
+            profile_ids: vec![current.id],
+            ..Default::default()
+        };
+        let scoped = "provider/DeepSeek-V4.1-Flash-1214";
+        let bound = model_profile(scoped, &[]).unwrap();
+        assert_eq!(bound.models, [scoped]);
+        assert_eq!(bound.instruction, current.instruction);
+        assert!(instruction(&group, scoped).is_none());
+        for old in [
+            "deepseek-flash",
+            "deepseek-v4.1-flash",
+            "deepseek-4.1-flash",
+        ] {
+            let profile = model_profile(old, &[]).unwrap();
+            assert_eq!(profile.metadata.unwrap().source_name, "寒霜 / Hanshuang");
+            assert!(instruction(&group, old).is_none());
+        }
+    }
+
+    #[test]
     fn refreshed_flagships_keep_exact_binding_and_existing_sources() {
         assert_eq!(model_family("openai/GPT-6.3-Astra"), Some("gpt-6.3"));
         for (model, template) in [
@@ -557,6 +612,7 @@ mod tests {
             ("gpt-6.2-sol", "codex"),
             ("kimi-k3.1-pro", "kimi"),
             ("minimax-m4", "mimo"),
+            ("minimax-m4-highspeed", "mimo"),
             ("qwen4-max", "opencode"),
         ] {
             let profile = model_profile(model, &[]).unwrap();

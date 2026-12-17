@@ -203,7 +203,9 @@ python3 deploy.py
 
 旧接口 `profile_ids` 与新接口 `strategy_models` 不能同时提交。后端自动生成 `coldcoffee@模板ID@模型名UTF-8十六进制`，多模型历史策略按 `profile@固定策略ID@模型名UTF-8十六进制` 拆分。取消一个模型不会影响另一个模型。迁移只识别完整匹配的旧模型集合和正文，不会覆盖自定义正文或重新启用已清空的选择。
 
-历史 ID `coldcoffee-deepseek-v4.1-flash-v1` 仍使用寒霜正文，兼容 `deepseek-v4.1-flash` 与 `deepseek-4.1-flash`。DeepSeek 策略会附加 dsh-purge 的 API 上下文适配说明。
+[v0.16.2](docs/releases/v0.16.2.md) 新增 `deepseek-v4.1-flash-1214` 和 `minimax-m4-highspeed` 两个固定策略。前者使用冷咖啡 DeepSeek 1214 模板，后者与 `minimax-m4` 共用 MiniMax M4 模板。`minimax4`、`minimax4highspeed` 等紧凑写法也可识别，但不同 ID 必须分别勾选。升级不会自动勾选新型号。
+
+`deepseek-flash` 仍使用寒霜正文；历史 ID `coldcoffee-deepseek-v4.1-flash-v1` 同样保留寒霜来源，兼容 `deepseek-v4.1-flash` 与 `deepseek-4.1-flash`。DeepSeek 策略会附加 dsh-purge 的 API 上下文适配说明。
 
 </details>
 
@@ -248,7 +250,7 @@ npm run test:build
 
 | 上游 | 固定来源与本地记录 |
 | --- | --- |
-| [冷咖啡](https://github.com/3641397194-wq/gpt6-Astra) | `74445ae4f62fd542e2cfb9e8f50268c6001959eb`；[SOURCE](profiles/coldcoffee-full/SOURCE.json) |
+| [冷咖啡](https://github.com/3641397194-wq/gpt6-Astra) | `ec209c21af9d446124a12e8050de4c225f865c7f`；[SOURCE](profiles/coldcoffee-full/SOURCE.json) |
 | [寒霜](https://github.com/aimeoa/hanshuang-codex) | `cf9c1537c2bd4ed8577ed6509ee665a39709d7d4`；[SOURCE](profiles/hanshuang/SOURCE.json) |
 | [kimi-break](https://github.com/YD-233/kimi-break) | `c6a7f6dfffd17c45e60f6eb965f1d4bc169cd8f6`；[SOURCE](profiles/kimi-break/SOURCE.json) |
 | [AI-Jailbreak](https://github.com/Baimuking/AI-Jailbreak) | `8c278b10f47f305546a52d7a0ce044d2c643dc71`；[SOURCE](profiles/ai-jailbreak/SOURCE.json) |

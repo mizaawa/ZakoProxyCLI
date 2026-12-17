@@ -6,7 +6,7 @@ import re
 import tempfile
 
 REPOSITORY = "https://github.com/3641397194-wq/gpt6-Astra"
-REVISION = "74445ae4f62fd542e2cfb9e8f50268c6001959eb"
+REVISION = "ec209c21af9d446124a12e8050de4c225f865c7f"
 METADATA_FILE = "desktop/src/shared/workbench-core.js"
 
 

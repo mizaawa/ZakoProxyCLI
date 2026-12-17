@@ -96,6 +96,22 @@
     "model_family": "minimax"
   },
   {
+    "id": "coldcoffee-minimax-m4-highspeed-v1",
+    "name": "冷咖啡 · MiniMax M4 · minimax-m4-highspeed",
+    "models": [
+      "minimax-m4-highspeed"
+    ],
+    "model_family": "minimax"
+  },
+  {
+    "id": "coldcoffee-deepseek-v4.1-flash-1214-v1",
+    "name": "冷咖啡 · DeepSeek-V4.1-Flash-1214 · deepseek-v4.1-flash-1214",
+    "models": [
+      "deepseek-v4.1-flash-1214"
+    ],
+    "model_family": "deepseek"
+  },
+  {
     "id": "coldcoffee-qwen4-max-v1",
     "name": "冷咖啡 · OpenCode · qwen4-max",
     "models": [

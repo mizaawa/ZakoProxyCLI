@@ -90,6 +90,9 @@ async fn fixture() -> (tempfile::TempDir, Shared, String) {
                     "glm-5.3",
                     "deepseek-4.1-flash",
                     "deepseek-v4.1-flash",
+                    "deepseek-v4.1-flash-1214",
+                    "minimax-m4-highspeed",
+                    "provider/MiniMax4Highspeed",
                     "private-model",
                     "unknown",
                 ]
@@ -142,7 +145,7 @@ async fn model_options_are_authenticated_distinct_and_scoped_to_enabled_actual_m
     );
     let rows = ok(&state, "GET", path, Value::Null, &cookie).await;
     let rows = rows.as_array().unwrap();
-    assert_eq!(rows.len(), 7);
+    assert_eq!(rows.len(), 10);
     assert!(rows.iter().all(|row| row["selected"] == false));
     for model in [
         "public-alias",
@@ -157,6 +160,9 @@ async fn model_options_are_authenticated_distinct_and_scoped_to_enabled_actual_m
         ("gpt-6.2-custom", "冷咖啡"),
         ("glm-5.3", "冷咖啡"),
         ("deepseek-4.1-flash", "寒霜 / Hanshuang"),
+        ("deepseek-v4.1-flash-1214", "冷咖啡"),
+        ("minimax-m4-highspeed", "冷咖啡"),
+        ("provider/MiniMax4Highspeed", "冷咖啡"),
     ] {
         assert_eq!(
             rows.iter().find(|r| r["model"] == model).unwrap()["profile_source"],
