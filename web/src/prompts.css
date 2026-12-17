@@ -1,28 +1,106 @@
-.prompt-editor, .prompt-library {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  min-width: 0;
-}
-.prompt-editor.form-fieldset {
-  padding: 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: 14px;
-}
-.prompt-editor .field-hint { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
-.prompt-editor textarea, .prompt-editor select, .prompt-editor input:not([type=checkbox]) {
-  min-width: 0;
-  width: 100%;
-  max-width: 100%;
-}
-.prompt-editor textarea { resize: vertical; line-height: 1.55; }
-.prompt-editor textarea[readonly] { color: var(--muted); }
-.prompt-expand { justify-self: start; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
-.prompt-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.prompt-actions > .button { flex: 1 1 auto; }
+/* Per-key custom prompt editor, styled with the console's Sakura Pudding surfaces. */
+.prompt-editor { min-width: 0; }
+.prompt-editor > legend { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+.prompt-editor > legend > span { color: var(--muted); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.prompt-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; padding: 16px; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--soft-gradient); }
+.prompt-panel > .toggle-label { width: fit-content; max-width: 100%; min-height: 32px; }
+.prompt-editor .field-hint { margin: 0; line-height: 1.7; overflow-wrap: anywhere; }
+.prompt-editor:has([role=switch]:checked) .prompt-panel { border-color: var(--pink-300); box-shadow: 0 8px 20px -14px rgb(214 55 122 / 55%); }
 .prompt-editor:has([role=switch]:checked) + .profile-fieldset:disabled .profile-option { cursor: default; }
+
+/* Disclosure row that opens the draft and preset library */
+.prompt-disclosure { display: flex; align-items: center; gap: 11px; width: 100%; min-width: 0; min-height: 58px; margin-top: 2px; padding: 10px 14px 10px 10px; border: 1.5px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
+.prompt-disclosure-icon { display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 12px; background: var(--pink-100); color: var(--pink-600); }
+.prompt-disclosure-text { flex: 1; min-width: 0; }
+.prompt-disclosure-text strong { display: block; color: var(--ink); font-size: 13px; font-weight: 800; line-height: 1.4; }
+.prompt-disclosure-text small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prompt-disclosure-chevron { color: var(--pink-500); transition: transform 200ms var(--ease-out); }
+.prompt-disclosure.is-open { border-color: var(--pink-300); background: var(--pink-50); }
+.prompt-disclosure.is-open .prompt-disclosure-chevron { transform: rotate(180deg); }
+.prompt-disclosure:active:not(:disabled) { transform: scale(0.99); }
+.prompt-disclosure:disabled { cursor: not-allowed; }
+
+.prompt-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; padding-top: 4px; animation: prompt-in 220ms var(--ease-out); }
+@keyframes prompt-in { from { opacity: 0; transform: translateY(-4px); } }
+.prompt-editor textarea, .prompt-editor input { min-width: 0; width: 100%; max-width: 100%; }
+.prompt-editor textarea { min-height: 132px; resize: vertical; line-height: 1.65; }
+.prompt-editor textarea[aria-invalid="true"] { border-color: #f3a5b5; }
+.prompt-count { font-variant-numeric: tabular-nums; }
+.field-label > .prompt-count.is-over { background: var(--rose-bg); color: var(--rose); }
+
+/* Preset library card */
+.prompt-library { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; padding: 14px; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); }
+.prompt-library-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.prompt-library-title { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--ink); font-size: 13px; font-weight: 800; }
+.prompt-library-title > svg { color: var(--pink-500); }
+.prompt-library-title small { padding: 1px 8px; border-radius: var(--pill); background: var(--pink-50); color: var(--muted); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.prompt-library-head .button > svg { color: var(--pink-500); transition: transform 200ms var(--ease-out); }
+.prompt-library-head .button[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.prompt-library-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; padding-top: 12px; border-top: 1.5px dashed var(--line-strong); }
+
+/* Themed preset picker; shares trigger and menu styling with GroupSelect */
+.prompt-select-trigger > .prompt-select-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prompt-select-trigger > .prompt-kind { flex: none; }
+.prompt-select-menu { padding: 6px; }
+.prompt-select-group + .prompt-select-group { margin-top: 6px; padding-top: 4px; border-top: 1.5px dashed var(--line); }
+.prompt-select-option { align-items: center; min-height: 52px; }
+.prompt-select-option > span { flex: 1; min-width: 0; }
+.prompt-select-option strong, .prompt-select-option small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prompt-select-option strong { color: var(--ink); font-size: 13px; font-weight: 700; }
+.prompt-select-option small { margin-top: 2px; color: var(--muted); font-size: 11px; font-weight: 600; line-height: 1.5; }
+.prompt-select-option[aria-selected="true"] strong { color: var(--pink-700); font-weight: 800; }
+.prompt-select-option > svg { color: var(--pink-400); }
+.prompt-select-option[aria-selected="true"] > svg { color: var(--pink-600); }
+.prompt-select-note { display: flex; align-items: center; gap: 7px; padding: 8px 10px 10px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.prompt-kind { padding: 2px 8px; border-radius: var(--pill); font-size: 11px; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+.prompt-kind.is-saved { background: var(--pink-100); color: var(--pink-700); }
+.prompt-kind.is-builtin { background: var(--honey-100); color: var(--honey-700); }
+
+/* Read-only preview */
+.prompt-preview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; padding: 12px; border: 1.5px solid var(--line); border-radius: var(--radius-sm); background: var(--cream); }
+.prompt-preview-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; color: var(--ink); font-size: 13px; font-weight: 800; }
+.prompt-preview-head > svg { color: var(--pink-500); }
+.prompt-preview-head > small { margin-left: auto; color: var(--muted); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.prompt-preview-body { max-height: 220px; padding: 12px 14px; overflow: auto; overscroll-behavior: contain; border: 1.5px dashed var(--line-strong); border-radius: var(--radius-xs); background: var(--surface); color: var(--ink-soft); font-size: 13px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+.prompt-preview-body:focus-visible { outline: 2px solid var(--pink-500); outline-offset: 2px; }
+.prompt-preview-empty { color: var(--muted); }
+.prompt-load { justify-self: start; max-width: 100%; }
+.prompt-load > svg { color: var(--pink-500); }
+
+/* Naming and preset actions */
+.prompt-save { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.prompt-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.prompt-actions.is-single { grid-template-columns: minmax(0, 1fr); }
+.prompt-actions > .button { width: 100%; min-width: 0; }
+.prompt-actions > .button > svg { color: var(--pink-500); }
+.prompt-actions > .button.is-destructive { color: var(--rose); }
+.prompt-actions > .button.is-destructive > svg { color: currentColor; }
+.prompt-actions > .button.is-destructive.is-pressed { border-color: #ffc2cf; background: var(--rose-bg); }
+.prompt-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 10px 12px; border: 1.5px solid #ffd1da; border-radius: var(--radius-sm); background: var(--rose-bg); color: var(--rose); font-size: 13px; font-weight: 600; line-height: 1.6; }
+.prompt-confirm > span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.prompt-confirm > div { display: flex; gap: 8px; margin-left: auto; }
+
+.prompt-editor:disabled .prompt-panel { opacity: 0.75; }
+
+@media (hover: hover) and (pointer: fine) {
+  .prompt-disclosure:hover:not(:disabled) { border-color: var(--pink-300); }
+  .prompt-disclosure:hover:not(:disabled) .prompt-disclosure-icon { background: var(--pink-200); }
+  .prompt-actions > .button.is-destructive:hover:not(:disabled) { border-color: #ffc2cf; background: var(--rose-bg); color: var(--rose); }
+}
 @media (max-width: 560px) {
-  .prompt-actions { flex-direction: column; }
-  .prompt-editor .button, .prompt-expand { min-height: 44px; }
-  .prompt-editor input, .prompt-editor textarea, .prompt-editor select { font-size: 16px; }
+  .prompt-panel { padding: 12px; }
+  .prompt-library { padding: 12px; }
+  .prompt-actions { grid-template-columns: minmax(0, 1fr); }
+  .prompt-editor .button, .prompt-disclosure { min-height: 44px; }
+  .prompt-load { justify-self: stretch; }
+  .prompt-confirm > div { width: 100%; }
+  .prompt-confirm > div > .button { flex: 1; }
+  .prompt-editor input, .prompt-editor textarea { font-size: 16px; }
+}
+@media (pointer: coarse) {
+  .prompt-select-option { min-height: 52px; }
+  .prompt-editor .small-button { min-height: 44px; }
+}
+@media (forced-colors: active) {
+  .prompt-disclosure, .prompt-library, .prompt-preview, .prompt-panel { border-color: CanvasText; }
 }
