@@ -16,7 +16,7 @@ RUN cargo build --locked --release
 FROM docker:28-cli AS docker-cli
 
 FROM debian:bookworm-slim AS image-base
-LABEL org.opencontainers.image.version="0.16.3"
+LABEL org.opencontainers.image.version="0.17.0"
 
 FROM image-base AS updater
 RUN apt-get update \
@@ -55,6 +55,8 @@ COPY --chown=zako:zako third_party/kimi-break/LICENSE /app/licenses/kimi-break.L
 COPY --chown=zako:zako third_party/ai-jailbreak/LICENSE /app/licenses/ai-jailbreak.LICENSE
 COPY --chown=zako:zako third_party/ai-jailbreak/NOTICE.md /app/licenses/ai-jailbreak.NOTICE.md
 COPY --chown=zako:zako third_party/hanshuang/NOTICE.md /app/licenses/hanshuang.NOTICE.md
+COPY --chown=zako:zako third_party/codex-jailbreak/LICENSE /app/licenses/codex-jailbreak.LICENSE
+COPY --chown=zako:zako third_party/codex-jailbreak/NOTICE.md /app/licenses/codex-jailbreak.NOTICE.md
 ENV DATA_DIR=/data \
     WEB_DIR=/app/web/dist \
     BIND_ADDR=0.0.0.0:1990 \

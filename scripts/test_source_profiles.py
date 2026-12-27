@@ -19,6 +19,7 @@ SOURCES = {
     "hanshuang": ("import_profile", "execution-excerpts.json", "system.md"),
     "kimi-break": ("import_profiles", "SYSTEM.md", "system.md"),
     "ai-jailbreak": ("generate", "glm-5.3-identity-frame.txt", "glm.md"),
+    "codex-jailbreak": ("generate", "sections.csv", "codex.md"),
 }
 
 
@@ -90,7 +91,7 @@ class SourceProfilesTests(unittest.TestCase):
         manifest = json.loads((ROOT / "SOURCE.json").read_text(encoding="utf-8"))
         version = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
         self.assertEqual(manifest["version"], version)
-        self.assertEqual(len(manifest["strategy_manifests"]), 7)
+        self.assertEqual(len(manifest["strategy_manifests"]), 8)
         for filename in manifest["strategy_manifests"]:
             with self.subTest(filename=filename):
                 self.assertTrue(json.loads((ROOT / filename).read_text(encoding="utf-8")))
@@ -103,7 +104,7 @@ class SourceProfilesTests(unittest.TestCase):
         rows = [{"id": key, "models": item["models"], "instruction": item["instruction"],
                  "metadata": {"source_url": item["repository"], "validation": "unverified"}}
                 for key, item in expected.items()]
-        self.assertEqual(module.check(ROOT, rows), 57)
+        self.assertEqual(module.check(ROOT, rows), 63)
         result = subprocess.run(
             [sys.executable, str(ROOT / "scripts/check-runtime-profiles.py")],
             input=json.dumps(rows, ensure_ascii=False).encode("utf-8"),

@@ -106,7 +106,7 @@ jobs:
             | python3 scripts/check-runtime-profiles.py
           curl --fail --silent --show-error http://127.0.0.1:1990/api/profile-templates \
             --header 'X-Console-Path: /' --cookie /tmp/zakoai-ci.cookies \
-            | python3 -c 'import json,sys; rows=json.load(sys.stdin); assert len(rows)==16; assert all(p["validation"]=="unverified" for p in rows)'
+            | python3 -c 'import json,sys; rows=json.load(sys.stdin); assert len(rows)==22; assert all(p["validation"]=="unverified" for p in rows)'
           curl --fail --silent --show-error http://127.0.0.1:1990/api/settings \
             --request PUT --header 'Content-Type: application/json' \
             --header 'X-Console-Path: /' --cookie /tmp/zakoai-ci.cookies \

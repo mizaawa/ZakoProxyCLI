@@ -10,8 +10,8 @@ class RelayCatalogTests(unittest.TestCase):
     def test_all_model_and_template_bindings_are_preserved(self):
         catalog = json.loads((ROOT / 'src/relay-catalog.json').read_text(encoding='utf-8'))
         self.assertEqual(set(catalog), {'models', 'templates'})
-        self.assertEqual(len(catalog['models']), 57)
-        self.assertEqual(len(set(catalog['templates'])), 16)
+        self.assertEqual(len(catalog['models']), 63)
+        self.assertEqual(len(set(catalog['templates'])), 22)
         for key, models in catalog['models'].items():
             self.assertRegex(key, r'^[a-z0-9._-]+$')
             self.assertTrue(models and all(re.fullmatch(r'[A-Za-z0-9._-]+', m) for m in models))

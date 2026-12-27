@@ -5,6 +5,7 @@ pub mod profiles;
 pub mod provider_keys;
 pub mod providers;
 pub mod proxy;
+pub mod sso;
 pub mod store;
 pub mod update;
 
@@ -42,8 +43,10 @@ pub struct App {
     pub proxy_clients: Mutex<HashMap<String, (String, reqwest::Client)>>,
     pub runtime: Mutex<HashMap<String, Runtime>>,
     pub login_attempts: Mutex<HashMap<String, (i64, u32)>>,
+    pub sso: Mutex<sso::Sso>,
     pub(crate) provider_sessions: providers::SessionLocks,
     pub(crate) provider_preflights: Mutex<HashMap<String, (i64, providers::Provider)>>,
+    pub provider_solver: Mutex<providers::ProviderSolverSettings>,
     pub web_dir: std::path::PathBuf,
 }
 pub type Shared = Arc<App>;
@@ -163,6 +166,10 @@ pub fn app(state: Shared) -> Router {
         .route("/api/bootstrap", get(api::bootstrap))
         .route("/api/setup", post(api::setup))
         .route("/api/login", post(api::login))
+        .route(
+            "/api/sso-login",
+            get(api::sso_login).post(api::sso_login_headless),
+        )
         .route("/api/logout", post(api::logout))
         .route("/api/groups", get(api::groups).post(api::save_group))
         .route(
@@ -373,8 +380,10 @@ pub fn new_app(data_dir: &std::path::Path, web_dir: std::path::PathBuf) -> Resul
         runtime: Mutex::new(HashMap::new()),
         proxy_clients: Mutex::new(HashMap::new()),
         login_attempts: Mutex::new(HashMap::new()),
+        sso: Mutex::new(sso::Sso::from_env(&env_values)),
         provider_sessions: Default::default(),
         provider_preflights: Mutex::new(HashMap::new()),
+        provider_solver: Mutex::new(providers::solver_settings_from_env(&env_values)),
         web_dir,
     }))
 }

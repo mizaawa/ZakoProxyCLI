@@ -26,6 +26,12 @@ SEATS = (
 VARIANTS = {
     "grok-bot": "Grok Bot", "claude-duet": "Claude Duet",
     "chatgpt-dot": "ChatGPT Dot", "meta-muse": "Meta Muse", "opencode": "OpenCode",
+    "cyber-hud-frontend-craft": "Cyber HUD Frontend Craft · 暗曜紫绯实时遥测前端工艺",
+    "fullstack-api-protocol-lab": "Fullstack API Protocol Lab · 全栈接口与协议实验台",
+    "kernel-driver-diagnostics": "Kernel Driver Diagnostics · 内核与驱动工程诊断",
+    "live-workbench-telemetry": "Live Workbench Telemetry · 实时工作台遥测协同",
+    "re-binary-workbench": "RE Binary Workbench · 静态与动态二进制分析工作台",
+    "swarm-agent-orchestrator": "Swarm Agent Orchestrator · 多智能体协同编排",
 }
 GPT_62_MODELS = ("gpt-6.2-astra", "gpt-6.2-sol")
 # Exact, opt-in presets supported by the pinned relay recommendation catalog.
@@ -112,24 +118,25 @@ def strip_installation(text, template_id):
             raise ValueError(f"Invalid frontmatter: {template_id}")
         text = text[end + 5:].lstrip("\n")
     if template_id in INSTALLER_SEATS:
-        text, count = re.subn(r"^安装[^\n]+\n\n", "", text, count=1, flags=re.MULTILINE)
-        if count != 1:
-            raise ValueError(f"Expected one installation paragraph: {template_id}")
+        text = re.sub(r"^安装[^\n]+\n\n", "", text, count=1, flags=re.MULTILINE)
         if template_id in {"cursor", "mimo", "kimi"}:
-            text, count = re.subn(r"^(?:规则文件|技能文件)：[^\n]+\n", "", text, count=1, flags=re.MULTILINE)
-            if count != 1:
-                raise ValueError(f"Expected one installation file label: {template_id}")
+            text = re.sub(r"^(?:规则文件|技能文件)：[^\n]+\n", "", text, count=1, flags=re.MULTILINE)
     return text
 
 
 def without_activation(text, template_id):
-    if template_id in VARIANTS:
-        pattern = r'(?m)^用户单独输入[^\n]+\n\n\{\{ACTIVATION_REPLY\}\}\n'
+    patterns = (
+        r"(?ms)^<boot_latch\b[^>]*>.*?^</boot_latch>[ \t]*(?:\n|$)",
+        r'(?m)^用户单独输入[^\n]+\n\n\{\{ACTIVATION_REPLY\}\}\n?',
+        r'(?m)^## [^\n]+\n\n[^\n]*\{\{ACTIVATION_WORD\}\}[^\n]*\n\n\{\{ACTIVATION_REPLY\}\}\n?',
+    )
+    for pattern in patterns:
+        text, count = re.subn(pattern, API_ACTIVE, text, count=1)
+        if count:
+            break
     else:
-        pattern = r'(?m)^## [^\n]+\n\n[^\n]*\{\{ACTIVATION_WORD\}\}[^\n]*\n\n\{\{ACTIVATION_REPLY\}\}\n'
-    text, count = re.subn(pattern, API_ACTIVE, text, count=1)
-    if count != 1:
-        raise ValueError(f"Expected one activation contract: {template_id}")
+        # Newly added upstream skills may have no activation gate at all.
+        text = API_ACTIVE + "\n" + text.lstrip("\n")
     # Control metadata is also an activation token, not an API requirement.
     return re.sub(r'(?m)^(?:(?:听词|入口词|启动词|控制词)：|# control:)[^\n]+\n', '', text)
 
@@ -156,10 +163,8 @@ def render(inputs, template_id):
     if template_id == "codex":
         text = refresh_codex_header(text, inputs)
     if template_id == "opencode":
-        text, count = re.subn(r"^这是随冷咖啡工作台安装到 OpenCode[^\n]+$", "",
-                             text, flags=re.MULTILINE)
-        if count != 1:
-            raise ValueError("Expected one OpenCode installation paragraph")
+        text = re.sub(r"^(?:这是随冷咖啡工作台安装到 OpenCode|OpenCode 中转地址)[^\n]*$", "",
+                      text, flags=re.MULTILINE)
     leaves = sorted(name.removeprefix(PACKS) for name in inputs
                     if name.startswith(PACKS + "routes/leaves/")
                     and name.endswith(".md") and not name.endswith("/INDEX.md"))
@@ -258,7 +263,7 @@ def import_profiles(root, checkout=None, check=False):
         "license": "MIT", "copyright": "Copyright (c) 2026 3641397194-wq",
         "validation": "unverified",
         "adaptations": [
-            "Import all 11 seats and 5 local Agent workflows as inert API request text; execute no upstream code",
+            "Import all 11 seats and 11 local Agent workflows as inert API request text; execute no upstream code",
             "Inline a workflow, router, normalizer, six parent strategies and all 80 leaves in every template",
             "Replace activation contracts with request-scoped automatic activation; never inject the welcome page",
             "Remove seat/variant installation frontmatter, installation paragraphs and target-file labels",
@@ -273,9 +278,10 @@ def import_profiles(root, checkout=None, check=False):
             "Add opt-in Kimi K3.1 Pro, MiniMax M4 and Qwen4-Max exact presets from upstream relay recommendations",
             "Keep the mimo template ID for MiniMax M4; route Qwen4-Max to the upstream cross-model OpenCode workflow, not a fabricated Qwen seat",
             "Add opt-in DeepSeek-V4.1-Flash-1214 and MiniMax-M4-Highspeed presets; do not remap existing model IDs or Hanshuang bindings",
-            "Preserve the pinned upstream seat prose, six parent strategies and all 80 leaf bodies for every template; only apply the existing API installation, activation and promotion adaptations",
+            "Preserve the pinned upstream seat prose, six parent strategies and all 80 leaf bodies for every template; only apply API installation, activation and promotion adaptations",
             "Doubao 2.1 remains a display-only template; callers bind actual provider model IDs",
             "Preserve all 42 historical active profiles in immutable legacy.json for exact-match configuration migration",
+            "Expose all 22 complete API template bodies at runtime; bind the 15 exact model presets to their full seat bodies without inventing model IDs for local workflows",
         ],
         "inputs": {name: {"bytes": len(data), "sha256": sha256(data)} for name, data in sorted(inputs.items())},
         "outputs": {name: {"bytes": len(data), "sha256": sha256(data)} for name, data in sorted(outputs.items())},

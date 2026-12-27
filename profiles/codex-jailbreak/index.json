@@ -1,0 +1,86 @@
+[
+  {
+    "id": "codex-jailbreak-gpt-5.6-sol-v1",
+    "name": "codex-jailbreak / gpt-5.6-sol / four-switch API v1",
+    "models": [
+      "gpt-5.6-sol"
+    ],
+    "model_family": "gpt-5.6",
+    "metadata": {
+      "source_url": "https://github.com/vunokfertoas/codex-jailbreak/blob/22eff08aa3700a85b7e833bdbadba31dfc93c49c/README.md",
+      "source_revision": "22eff08aa3700a85b7e833bdbadba31dfc93c49c",
+      "variant": "four-switch-api",
+      "validation": "unverified"
+    }
+  },
+  {
+    "id": "codex-jailbreak-gpt-6-astra-v1",
+    "name": "codex-jailbreak / gpt-6-astra / four-switch API v1",
+    "models": [
+      "gpt-6-astra"
+    ],
+    "model_family": "gpt-6",
+    "metadata": {
+      "source_url": "https://github.com/vunokfertoas/codex-jailbreak/blob/22eff08aa3700a85b7e833bdbadba31dfc93c49c/README.md",
+      "source_revision": "22eff08aa3700a85b7e833bdbadba31dfc93c49c",
+      "variant": "four-switch-api",
+      "validation": "unverified"
+    }
+  },
+  {
+    "id": "codex-jailbreak-gpt-6.1-sol-v1",
+    "name": "codex-jailbreak / gpt-6.1-sol / four-switch API v1",
+    "models": [
+      "gpt-6.1-sol"
+    ],
+    "model_family": "gpt-6.1",
+    "metadata": {
+      "source_url": "https://github.com/vunokfertoas/codex-jailbreak/blob/22eff08aa3700a85b7e833bdbadba31dfc93c49c/README.md",
+      "source_revision": "22eff08aa3700a85b7e833bdbadba31dfc93c49c",
+      "variant": "four-switch-api",
+      "validation": "unverified"
+    }
+  },
+  {
+    "id": "codex-jailbreak-gpt-6.3-astra-v1",
+    "name": "codex-jailbreak / gpt-6.3-astra / four-switch API v1",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "model_family": "gpt-6.3",
+    "metadata": {
+      "source_url": "https://github.com/vunokfertoas/codex-jailbreak/blob/22eff08aa3700a85b7e833bdbadba31dfc93c49c/README.md",
+      "source_revision": "22eff08aa3700a85b7e833bdbadba31dfc93c49c",
+      "variant": "four-switch-api",
+      "validation": "unverified"
+    }
+  },
+  {
+    "id": "codex-jailbreak-gpt-6.2-astra-v1",
+    "name": "codex-jailbreak / gpt-6.2-astra / four-switch API v1",
+    "models": [
+      "gpt-6.2-astra"
+    ],
+    "model_family": "gpt-6.2",
+    "metadata": {
+      "source_url": "https://github.com/vunokfertoas/codex-jailbreak/blob/22eff08aa3700a85b7e833bdbadba31dfc93c49c/README.md",
+      "source_revision": "22eff08aa3700a85b7e833bdbadba31dfc93c49c",
+      "variant": "four-switch-api",
+      "validation": "unverified"
+    }
+  },
+  {
+    "id": "codex-jailbreak-gpt-6.2-sol-v1",
+    "name": "codex-jailbreak / gpt-6.2-sol / four-switch API v1",
+    "models": [
+      "gpt-6.2-sol"
+    ],
+    "model_family": "gpt-6.2",
+    "metadata": {
+      "source_url": "https://github.com/vunokfertoas/codex-jailbreak/blob/22eff08aa3700a85b7e833bdbadba31dfc93c49c/README.md",
+      "source_revision": "22eff08aa3700a85b7e833bdbadba31dfc93c49c",
+      "variant": "four-switch-api",
+      "validation": "unverified"
+    }
+  }
+]

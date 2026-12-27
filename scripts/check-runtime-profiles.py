@@ -25,6 +25,8 @@ def expected_profiles(root):
         elif profile_id.startswith("aijailbreak-"):
             family = models[0].split("-", 1)[0]
             body, source = text(f"profiles/ai-jailbreak/{family}.md"), "profiles/ai-jailbreak/SOURCE.json"
+        elif profile_id.startswith("codex-jailbreak-"):
+            body, source = text("profiles/codex-jailbreak/codex.md"), "profiles/codex-jailbreak/SOURCE.json"
         elif profile_id.startswith("coldcoffee-"):
             family = models[0].split("-", 1)[0]
             template = {"gpt": "codex", "glm": "glm53", "minimax": "mimo", "qwen4": "opencode"}.get(family, family)

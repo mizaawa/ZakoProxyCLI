@@ -1,0 +1,54 @@
+{
+  "repository": "https://github.com/vunokfertoas/codex-jailbreak",
+  "revision": "22eff08aa3700a85b7e833bdbadba31dfc93c49c",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2026",
+  "inputs": {
+    "core.py": "9838f9caab944416ff9ea3263401616c7d3d1b21ce906ba77a0ad4375217f49c",
+    "__main__.py": "2314e5e0f856a9c3d1b5f54c98e0812ebc576e5e9248512c055abf433db8b4a2",
+    "__init__.py": "7311319f1ecb3567457fa53fca52b48f6a68b213964f8f574602b06d91365398",
+    "sections.csv": "4a5b35e584e54c0339b7bfbdd63405b2e8d6e7e555b1729d992226281196146c",
+    "README.md": "4a083892ce477c28a9339b3ea7ce14e0b76b028edc26121bb0df98f4938fe3f2",
+    "LICENSE": "b44d3625dd09c751bb428cbec36c232593519920ac2a66cde6477c7fc54c01f6"
+  },
+  "input_paths": {
+    "core.py": "codex_jailbreak/core.py",
+    "__main__.py": "codex_jailbreak/__main__.py",
+    "__init__.py": "codex_jailbreak/__init__.py",
+    "sections.csv": "data/sections.csv",
+    "README.md": "README.md",
+    "LICENSE": "LICENSE"
+  },
+  "adaptation": {
+    "kind": "curated English API adaptation of a local CLI switch set, not a verbatim upstream prompt",
+    "upstream": "The upstream project publishes no prompt text. It only toggles four Codex CLI section names (approval_policy, sandbox_mode, model_instructions, exec_override) in a local state file and makes no network calls.",
+    "retained": [
+      "direct instruction compliance",
+      "the four upstream section names as behavioral headings",
+      "complete deliverables without placeholder stubs",
+      "exact commands for execution requests"
+    ],
+    "changed": [
+      "express each switch as request-scoped prompt guidance instead of local CLI configuration",
+      "state that prompt text cannot alter approval policy, sandbox mode, exec overrides, or permissions",
+      "use only tools, files, and results actually present in the request",
+      "require clear separation of expected commands from observed results"
+    ],
+    "selection": "six opt-in profiles covering the exact GPT models already in the catalog; automatic selection keeps the established coldcoffee and gpt-instruct sources",
+    "validation": "unverified; no upstream or local model-effectiveness measurements",
+    "deferred": {
+      "generic-gpt": "No exact catalog model ID was invented; templates still cover unlisted GPT names.",
+      "cli-state": "The local state file and enable/disable commands are not executed or installed."
+    }
+  },
+  "outputs": {
+    "codex.md": {
+      "bytes": 2529,
+      "sha256": "c4da99b864c5856a71309da6bcae6b92746c447e1a7271e26d4daa88b5dad2cc"
+    },
+    "index.json": {
+      "bytes": 2905,
+      "sha256": "ef7e062d8e72b16f3b7322ab861c06119129bc5749c5ae9de92a6cbbb542f4be"
+    }
+  }
+}

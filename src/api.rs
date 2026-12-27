@@ -1,5 +1,6 @@
 use crate::{
     ApiError, ApiResult, Shared, bad, profiles,
+    sso::SsoError,
     store::{
         Account, ApiKey, Config, Group, LOG_PAGE_SIZE, RequestLog, Settings, digest, id, now, token,
     },
@@ -309,6 +310,146 @@ pub async fn login(
     }
     s.login_attempts.lock().unwrap().remove("admin");
     session_response(&s, &h, &c.username, &c.password_hash)
+}
+
+#[derive(Deserialize)]
+pub struct SsoQuery {
+    #[serde(default)]
+    user: String,
+    #[serde(default)]
+    ts: String,
+    #[serde(default)]
+    nonce: String,
+    #[serde(default)]
+    signature: String,
+}
+
+fn sso_attempt_cost(state: &Shared) -> Result<(), ApiError> {
+    let mut attempts = state.login_attempts.lock().unwrap();
+    let a = attempts.entry("sso".into()).or_insert((now(), 0));
+    if now() - a.0 > 60 {
+        *a = (now(), 0);
+    }
+    if a.1 >= 10 {
+        return Err(ApiError(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Too many sign-in attempts; wait one minute".into(),
+        ));
+    }
+    a.1 += 1;
+    Ok(())
+}
+
+fn sso_validate(
+    state: &Shared,
+    headers: &HeaderMap,
+    [user, ts, nonce, signature]: [&str; 4],
+) -> Result<(), ApiError> {
+    let sso = state.sso.lock().unwrap();
+    if !sso.enabled() {
+        return Err(ApiError(StatusCode::NOT_FOUND, "Not found".into()));
+    }
+    if !valid_access_host(headers) {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "Invalid request authority".into(),
+        ));
+    }
+    sso_attempt_cost(state)?;
+    let cfg = state.store.config()?;
+    if cfg.password_hash.is_empty() {
+        return Err(bad("Administrator is not initialized"));
+    }
+    match sso.verify([user, ts, nonce, signature], &cfg.username, now()) {
+        Ok(()) => Ok(()),
+        Err(SsoError::Disabled) => Err(ApiError(StatusCode::NOT_FOUND, "Not found".into())),
+        Err(SsoError::Stale) => Err(ApiError(
+            StatusCode::UNAUTHORIZED,
+            "SSO login has expired".into(),
+        )),
+        Err(SsoError::Replayed) => Err(ApiError(
+            StatusCode::UNAUTHORIZED,
+            "SSO login was already used".into(),
+        )),
+        Err(SsoError::Invalid) => Err(ApiError(
+            StatusCode::UNAUTHORIZED,
+            "Invalid SSO login signature".into(),
+        )),
+    }
+}
+
+pub async fn sso_login(
+    State(s): State<Shared>,
+    h: HeaderMap,
+    Query(query): Query<SsoQuery>,
+) -> Response {
+    let result = sso_validate(
+        &s,
+        &h,
+        [&query.user, &query.ts, &query.nonce, &query.signature],
+    );
+    let _ = query.signature;
+    match result {
+        Ok(()) => {}
+        Err(error) => return error.into_response(),
+    }
+    let Ok(cfg) = s.store.config() else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let secret = token("");
+    if !s
+        .store
+        .session_for_credentials(&secret, &cfg.username, &cfg.password_hash)
+        .unwrap_or(false)
+    {
+        return unauthorized().into_response();
+    }
+    let Ok(entry) = format!("/{}", cfg.settings.security_path).parse() else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let secure = if is_https(&h) { "; Secure" } else { "" };
+    let mut response = Response::new(axum::body::Body::empty());
+    *response.status_mut() = StatusCode::FOUND;
+    let headers = response.headers_mut();
+    headers.insert(
+        header::SET_COOKIE,
+        format!("zako_session={secret}; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400{secure}")
+            .parse()
+            .unwrap(),
+    );
+    headers.insert(header::LOCATION, entry);
+    headers.insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
+    response
+}
+
+pub async fn sso_login_headless(
+    State(s): State<Shared>,
+    h: HeaderMap,
+) -> Result<Response, ApiError> {
+    let user = sso_header(&h, "x-zako-sso-user")?;
+    let ts = sso_header(&h, "x-zako-sso-ts")?;
+    let nonce = sso_header(&h, "x-zako-sso-nonce")?;
+    let signature = sso_header(&h, "x-zako-sso-signature")?;
+    sso_validate(&s, &h, [&user, &ts, &nonce, &signature])?;
+    let cfg = s.store.config()?;
+    let response = session_response(&s, &h, &cfg.username, &cfg.password_hash)?;
+    let mut response = response;
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
+    Ok(response)
+}
+
+fn sso_header(headers: &HeaderMap, name: &str) -> Result<String, ApiError> {
+    headers
+        .get(name)
+        .and_then(|value| value.to_str().ok())
+        .filter(|value| value.len() <= 256)
+        .map(str::to_owned)
+        .ok_or(ApiError(
+            StatusCode::UNAUTHORIZED,
+            "Missing SSO login signature".into(),
+        ))
 }
 
 #[derive(Deserialize)]

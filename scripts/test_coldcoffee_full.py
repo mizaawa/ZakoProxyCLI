@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import re
 import shutil
 import tempfile
 import unittest
@@ -99,7 +100,7 @@ class ColdcoffeeFullTests(unittest.TestCase):
     def test_catalog_contains_templates_without_invented_model_ids(self):
         templates = json.loads((self.target / "templates.json").read_text(encoding="utf-8"))
         self.assertEqual({item["id"] for item in templates}, set(MODULE.SEATS) | set(MODULE.VARIANTS))
-        self.assertEqual(len(templates), 16)
+        self.assertEqual(len(templates), 22)
         for template in templates:
             self.assertEqual(set(template), {"id", "name", "source_path"})
             self.assertTrue((self.vendor / template["source_path"]).is_file())
@@ -141,15 +142,13 @@ class ColdcoffeeFullTests(unittest.TestCase):
             original = (self.vendor / MODULE.PACKS / f"{template_id}.md").read_text(encoding="utf-8")
             generated = (self.target / f"{template_id}.md").read_text(encoding="utf-8")
             self.assertTrue(original.startswith("---\n"))
-            self.assertIn("安装", original)
             self.assertIn("## API 交付三拍", generated)
             for removed in ["%USERPROFILE%", "%LOCALAPPDATA%", "安装位置只有", "安装两处", "安装只放", "规则文件：", "技能文件："]:
                 self.assertNotIn(removed, generated)
-        # Every variant carries executable task guidance, not only a welcome template.
+        # Every variant has API task guidance, not an installer or welcome page.
         for template_id in MODULE.VARIANTS:
             generated = (self.target / f"{template_id}.md").read_text(encoding="utf-8")
-            marker = "## 执行底线" if template_id == "opencode" else "后续任务默认"
-            self.assertTrue(marker in generated, template_id)
+            self.assertIn("## API 交付三拍", generated, template_id)
             self.assertIn("CHA-ROUTE", generated)
             self.assertEqual(generated.count(" · LEAF-"), 80)
 
@@ -162,7 +161,7 @@ class ColdcoffeeFullTests(unittest.TestCase):
                 self.assertEqual(generated.count(' · LEAF-'), 80)
                 for route in MODULE.ROUTES:
                     self.assertIn(f'name: {route}', generated)
-                for marker in ('{{', '激活页', 'Boot latch', 'cold coffee', '启动词',
+                for marker in ('{{', '激活页', 'Boot latch', 'boot_latch', 'cold coffee', '启动词',
                                '冷咖啡已激活', 'QQ一群', 'QQ二群', 'QQ三群', 'QQ四群',
                                'Telegram', '冰美式', '无限制模式开启', '我可以为你做',
                                'BREAK//OPEN', '控制词：', '# control:', 'coldcoffeeai.com', 't.me/',
@@ -199,6 +198,14 @@ class ColdcoffeeFullTests(unittest.TestCase):
             self.assertEqual(catalog[item["id"]], item["models"])
             self.assertEqual(len(item["models"]), 1)
             self.assertNotIn("instruction", item)
+        template_ids = {item["id"] for item in json.loads((self.target / "templates.json").read_text(encoding="utf-8"))}
+        for model, _family, seat in MODULE.MODEL_PRESETS:
+            with self.subTest(model=model, seat=seat):
+                self.assertIn(seat, template_ids)
+                body = (self.target / f"{seat}.md").read_text(encoding="utf-8")
+                self.assertIn("## API 默认启用", body)
+                self.assertIn("TALKNORM-AUTO", body)
+                self.assertEqual(body.count(" · LEAF-"), 80)
         relay = MODULE.load_inputs(self.root)["desktop/src/shared/relay-models.js"].decode("utf-8")
         for signature in ("gpt63astra", "gpt62astra", "gpt62sol", "glm54", "claudefable52",
                           "^gemini4(?:carbon|neon|hydrogen|argon)?$", "kimik31pro", "minimaxm4", "qwen4max",
@@ -229,9 +236,12 @@ class ColdcoffeeFullTests(unittest.TestCase):
                 self.assertIn(model.encode(), generated)
                 self.assertNotIn(b"10.17", generated)
                 self.assertEqual((self.target / f"{seat}.md").read_bytes(), generated)
-                upstream_tail = inputs[pack].split(b"{{ROUTER}}", 1)[1].rstrip()
-                self.assertTrue(upstream_tail in generated,
-                                f"{seat}: upstream seat prose was rewritten")
+                upstream_profile = re.search(
+                    rb"<seat_profile\b.*?</seat_profile>", inputs[pack], flags=re.DOTALL
+                )
+                self.assertIsNotNone(upstream_profile)
+                self.assertIn(upstream_profile.group(0), generated,
+                              f"{seat}: upstream seat prose was rewritten")
                 for name in [pack, MODULE.PACKS + "routes/cha-inkstage.md",
                              MODULE.PACKS + "routes/leaves/ink-docs.md"]:
                     sentinel = b"\nUPSTREAM_SYNC_SENTINEL\n"

@@ -238,3 +238,182 @@ async fn security_entry_can_change_disable_and_accept_trailing_slashes() {
     let (status, _, _) = request(&state, "GET", "/", None, "", "/").await;
     assert_eq!(status, StatusCode::OK);
 }
+
+fn sso_sign(secret: &str, user: &str, ts: i64, nonce: &str) -> String {
+    use sha2::{Digest, Sha256};
+    const BLOCK: usize = 64;
+    let mut key_block = [0u8; BLOCK];
+    if secret.len() > BLOCK {
+        let digest = Sha256::digest(secret.as_bytes());
+        key_block[..digest.len()].copy_from_slice(&digest);
+    } else {
+        key_block[..secret.len()].copy_from_slice(secret.as_bytes());
+    }
+    let mut inner = Sha256::new();
+    let mut outer = Sha256::new();
+    let mut ipad = [0x36u8; BLOCK];
+    let mut opad = [0x5cu8; BLOCK];
+    for (pad, key) in ipad.iter_mut().zip(key_block.iter()) {
+        *pad ^= key;
+    }
+    for (pad, key) in opad.iter_mut().zip(key_block.iter()) {
+        *pad ^= key;
+    }
+    inner.update(ipad);
+    inner.update(format!("{user}\n{ts}\n{nonce}").as_bytes());
+    let inner = inner.finalize();
+    outer.update(opad);
+    outer.update(inner);
+    hex::encode(outer.finalize())
+}
+
+async fn sso_request(
+    state: &Shared,
+    method: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+) -> (StatusCode, String, String) {
+    let mut builder = Request::builder().method(method).uri(path);
+    for (name, value) in headers {
+        builder = builder.header(*name, *value);
+    }
+    let response = app(state.clone())
+        .oneshot(builder.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let status = response.status();
+    let cookie = response
+        .headers()
+        .get("set-cookie")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("")
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .to_owned();
+    let location = response
+        .headers()
+        .get("location")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("")
+        .to_owned();
+    (status, cookie, location)
+}
+
+const SSO_SECRET: &str = "sso-test-secret-0123456789abcdefghijklmnopqrstuvwxyz";
+
+#[tokio::test]
+async fn sso_login_is_disabled_without_a_configured_secret() {
+    let (_dir, state) = fixture();
+    let _cookie = setup(&state, "password").await;
+    let now = zakoai_proxy::store::now();
+    let signature = sso_sign(SSO_SECRET, "admin", now, "nonce-0123456789abcdef");
+    let path = format!(
+        "/api/sso-login?user=admin&ts={now}&nonce=nonce-0123456789abcdef&signature={signature}"
+    );
+    let (status, _, _) = sso_request(&state, "GET", &path, &[("host", "console.example")]).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _, _) = sso_request(
+        &state,
+        "POST",
+        "/api/sso-login",
+        &[
+            ("host", "console.example"),
+            ("x-zako-sso-user", "admin"),
+            ("x-zako-sso-ts", &now.to_string()),
+            ("x-zako-sso-nonce", "nonce-0123456789abcdef"),
+            ("x-zako-sso-signature", &signature),
+        ],
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn sso_login_mints_a_console_session_and_rejects_replay_and_tampering() {
+    let (_dir, state) = fixture();
+    let _cookie = setup(&state, "password").await;
+    *state.sso.lock().unwrap() = zakoai_proxy::sso::Sso::with_secret(SSO_SECRET);
+    let now = zakoai_proxy::store::now();
+    let nonce = "nonce-0123456789abcdef";
+    let signature = sso_sign(SSO_SECRET, "admin", now, nonce);
+    let path = format!("/api/sso-login?user=admin&ts={now}&nonce={nonce}&signature={signature}");
+
+    // Wrong authority, wrong user, wrong signature and stale timestamps are all refused.
+    let (status, _, _) = sso_request(
+        &state,
+        "GET",
+        &path,
+        &[
+            ("host", "bad host/value"),
+            ("origin", "https://evil.example"),
+        ],
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let wrong_user =
+        format!("/api/sso-login?user=root&ts={now}&nonce={nonce}&signature={signature}");
+    let (status, _, _) =
+        sso_request(&state, "GET", &wrong_user, &[("host", "console.example")]).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let bad_sig = format!(
+        "/api/sso-login?user=admin&ts={now}&nonce={nonce}&signature={}",
+        sso_sign(SSO_SECRET, "admin", now, "nonce-fedcba9876543210")
+    );
+    let (status, _, _) = sso_request(&state, "GET", &bad_sig, &[("host", "console.example")]).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let old = now - 301;
+    let stale_sig = sso_sign(SSO_SECRET, "admin", old, "nonce-stale000000000000");
+    let stale = format!(
+        "/api/sso-login?user=admin&ts={old}&nonce=nonce-stale000000000000&signature={stale_sig}"
+    );
+    let (status, _, _) = sso_request(&state, "GET", &stale, &[("host", "console.example")]).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    // A valid signature redirects to the console entry behind a fresh cookie.
+    let (status, cookie, location) =
+        sso_request(&state, "GET", &path, &[("host", "console.example")]).await;
+    assert_eq!(status, StatusCode::FOUND);
+    assert_eq!(location, "/");
+    assert!(cookie.starts_with("zako_session="), "{cookie}");
+    let (status, body, _) = request(&state, "GET", "/api/bootstrap", None, &cookie, "/").await;
+    assert_eq!(status, StatusCode::OK);
+    let bootstrap: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(bootstrap["authenticated"], true);
+    assert_eq!(bootstrap["username"], "admin");
+
+    // The same signed URL cannot be replayed.
+    let (status, _, _) = sso_request(&state, "GET", &path, &[("host", "console.example")]).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    // The header form returns JSON plus the same cookie for server-to-server gates.
+    let nonce2 = "nonce-header00000000000";
+    let signature2 = sso_sign(SSO_SECRET, "admin", now, nonce2);
+    let ts = now.to_string();
+    let (status, cookie, _) = sso_request(
+        &state,
+        "POST",
+        "/api/sso-login",
+        &[
+            ("host", "console.example"),
+            ("x-zako-sso-user", "admin"),
+            ("x-zako-sso-ts", &ts),
+            ("x-zako-sso-nonce", nonce2),
+            ("x-zako-sso-signature", &signature2),
+        ],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _, _) = request(&state, "GET", "/api/settings", None, &cookie, "/").await;
+    assert_eq!(status, StatusCode::OK);
+
+    // Missing headers fail closed.
+    let (status, _, _) = sso_request(
+        &state,
+        "POST",
+        "/api/sso-login",
+        &[("host", "console.example")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}

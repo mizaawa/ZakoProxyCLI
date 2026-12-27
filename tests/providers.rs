@@ -7,6 +7,7 @@ use axum::{
 };
 use serde_json::{Value, json};
 use std::net::SocketAddr;
+use std::os::unix::fs::PermissionsExt;
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -1362,11 +1363,10 @@ async fn rejected_turnstile_proofs_do_not_persist_tokens_or_plaintext_credential
         )
         .await;
         assert_eq!(status, StatusCode::BAD_GATEWAY, "{rejected}");
-        if proof.is_none() {
-            assert!(rejected["error"].as_str().unwrap().contains("Turnstile"));
-        } else {
-            assert_eq!(rejected["error"], "站点认证失败，请检查登录信息或更新令牌");
-        }
+        let error = rejected["error"].as_str().unwrap();
+        assert!(error.contains("Turnstile"), "{error}");
+        assert!(error.contains("不是账号或密码错误"), "{error}");
+        assert!(!error.contains("请检查登录信息"), "{error}");
         assert_private(&rejected);
         assert_eq!(
             serde_json::to_value(state.store.config().unwrap()).unwrap(),
@@ -1517,6 +1517,199 @@ async fn expired_password_session_requires_new_turnstile_proof() {
         logins_after_reauth, 2,
         "fresh proof should authorize one new login"
     );
+}
+
+fn fixture_script(name: &str) -> String {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name)
+        .to_str()
+        .unwrap()
+        .to_owned()
+}
+
+fn enable_headless_solver(state: &Shared, command: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let mut settings = state.provider_solver.lock().unwrap();
+    settings.headless = true;
+    settings.command = Some(command.to_owned());
+    settings.cf_solve_bin = None;
+    settings.cf_solve_src = None;
+    settings.argv_record = Some(dir.path().join("argv.txt").display().to_string());
+    dir
+}
+
+fn assert_turnstile_not_password(error: &str) {
+    assert!(error.contains("Turnstile"), "{error}");
+    assert!(error.contains("不是账号或密码错误"), "{error}");
+    assert!(!error.contains("请检查登录信息"), "{error}");
+    assert!(!error.contains("sub-password-secret"), "{error}");
+    assert!(!error.contains("secret-clearance"), "{error}");
+    assert!(!error.contains("cf_clearance"), "{error}");
+}
+
+#[tokio::test]
+async fn headless_sub2api_password_login_uses_mock_turnstile_solver() {
+    let (_dir, state) = fixture();
+    let cookie = setup(&state).await;
+    let (url, mock, _server) = mock_server().await;
+    mock.require_turnstile.store(true, Ordering::SeqCst);
+    let record =
+        enable_headless_solver(&state, &fixture_script("mock_provider_turnstile_solver.py"));
+    let mut input = form(&url, "sub2api", "password");
+    input["username"] = json!("sub@example.com");
+    input["password"] = json!("sub-password-secret");
+
+    let (status, tested, _) = request(&state, "POST", "/api/providers/test", input, &cookie).await;
+    assert_eq!(status, StatusCode::OK, "{tested}");
+    assert_eq!(tested["ok"], true);
+    assert_private(&tested);
+    let argv = std::fs::read_to_string(record.path().join("argv.txt")).unwrap();
+    assert!(argv.contains("--url"));
+    assert!(argv.contains(&url));
+    assert!(argv.contains("--site-key"));
+    assert!(argv.contains("mock-site-key-public"));
+    assert!(argv.contains(zakoai_proxy::providers::CF_SOLVER_COMMIT));
+    assert!(!argv.to_ascii_lowercase().contains("password"), "{argv}");
+    assert!(!argv.contains('@'), "{argv}");
+    assert!(!argv.contains("sub-password-secret"), "{argv}");
+    let calls = mock.calls.lock().unwrap();
+    let logins = calls
+        .iter()
+        .filter(|call| call.path == "/api/v1/auth/login")
+        .collect::<Vec<_>>();
+    assert_eq!(logins.len(), 1);
+    assert_eq!(
+        logins[0].body["turnstile_token"],
+        "mock-turnstile-proof-never-persist"
+    );
+    assert_eq!(logins[0].body["password"], "sub-password-secret");
+}
+
+#[tokio::test]
+async fn headless_sub2api_wrong_password_is_not_a_turnstile_failure() {
+    let (_dir, state) = fixture();
+    let cookie = setup(&state).await;
+    let (url, mock, _server) = mock_server().await;
+    mock.require_turnstile.store(true, Ordering::SeqCst);
+    let _record =
+        enable_headless_solver(&state, &fixture_script("mock_provider_turnstile_solver.py"));
+    let mut input = form(&url, "sub2api", "password");
+    input["username"] = json!("sub@example.com");
+    input["password"] = json!("wrong-password-secret");
+
+    let (status, rejected, _) =
+        request(&state, "POST", "/api/providers/test", input, &cookie).await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY, "{rejected}");
+    let error = rejected["error"].as_str().unwrap();
+    assert_eq!(error, "站点认证失败，请检查登录信息或更新令牌");
+    assert!(!error.contains("Turnstile"), "{error}");
+    assert!(!error.contains("wrong-password-secret"), "{error}");
+    assert_private(&rejected);
+}
+
+#[tokio::test]
+async fn headless_sub2api_solver_failure_is_turnstile_not_password() {
+    let (_dir, state) = fixture();
+    let cookie = setup(&state).await;
+    let (url, mock, _server) = mock_server().await;
+    mock.require_turnstile.store(true, Ordering::SeqCst);
+    let _record = enable_headless_solver(
+        &state,
+        &fixture_script("mock_provider_turnstile_solver_fail.py"),
+    );
+    let mut input = form(&url, "sub2api", "password");
+    input["username"] = json!("sub@example.com");
+    input["password"] = json!("sub-password-secret");
+
+    let (status, rejected, _) =
+        request(&state, "POST", "/api/providers/test", input, &cookie).await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY, "{rejected}");
+    assert_turnstile_not_password(rejected["error"].as_str().unwrap());
+    assert!(
+        rejected["error"]
+            .as_str()
+            .unwrap()
+            .contains("求解器执行失败")
+    );
+    let logins = mock
+        .calls
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|call| call.path == "/api/v1/auth/login")
+        .count();
+    assert_eq!(logins, 0);
+}
+
+#[tokio::test]
+async fn headless_sub2api_clearance_without_token_is_turnstile_and_not_logged() {
+    let (_dir, state) = fixture();
+    let cookie = setup(&state).await;
+    let (url, mock, _server) = mock_server().await;
+    mock.require_turnstile.store(true, Ordering::SeqCst);
+    let dir = tempfile::tempdir().unwrap();
+    let fake = dir.path().join("cf-solve");
+    std::fs::write(
+        &fake,
+        "#!/bin/sh\nprintf '%s\\n' 'cookie: cf_clearance=secret-clearance-value-not-a-token'\nprintf '%s\\n' 'user-agent: ExampleAgent'\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let wrapper = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("scripts/provider-turnstile-solver.sh");
+    {
+        let mut settings = state.provider_solver.lock().unwrap();
+        settings.headless = true;
+        settings.command = Some(wrapper.display().to_string());
+        settings.cf_solve_bin = Some(fake.display().to_string());
+        settings.cf_solve_src = None;
+        settings.argv_record = None;
+    }
+    let mut input = form(&url, "sub2api", "password");
+    input["username"] = json!("sub@example.com");
+    input["password"] = json!("sub-password-secret");
+
+    let (status, rejected, _) =
+        request(&state, "POST", "/api/providers/test", input, &cookie).await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY, "{rejected}");
+    assert_turnstile_not_password(rejected["error"].as_str().unwrap());
+    assert!(
+        rejected["error"]
+            .as_str()
+            .unwrap()
+            .contains("求解器未返回 Turnstile token")
+    );
+    let logins = mock
+        .calls
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|call| call.path == "/api/v1/auth/login")
+        .count();
+    assert_eq!(logins, 0);
+    let stored = serde_json::to_value(state.store.config().unwrap()).unwrap();
+    assert!(!stored.to_string().contains("secret-clearance"));
+    assert!(!stored.to_string().contains("cf_clearance"));
+}
+
+#[tokio::test]
+async fn headless_sub2api_browser_token_skips_solver() {
+    let (_dir, state) = fixture();
+    let cookie = setup(&state).await;
+    let (url, mock, _server) = mock_server().await;
+    mock.require_turnstile.store(true, Ordering::SeqCst);
+    let record =
+        enable_headless_solver(&state, &fixture_script("mock_provider_turnstile_solver.py"));
+    let mut input = form(&url, "sub2api", "password");
+    input["username"] = json!("sub@example.com");
+    input["password"] = json!("sub-password-secret");
+    input["turnstile_token"] = json!("mock-turnstile-proof-never-persist");
+
+    let (status, tested, _) = request(&state, "POST", "/api/providers/test", input, &cookie).await;
+    assert_eq!(status, StatusCode::OK, "{tested}");
+    assert_private(&tested);
+    assert!(!record.path().join("argv.txt").exists());
 }
 
 #[tokio::test]

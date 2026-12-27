@@ -6,7 +6,7 @@ import re
 import tempfile
 
 REPOSITORY = "https://github.com/3641397194-wq/gpt6-Astra"
-REVISION = "ec209c21af9d446124a12e8050de4c225f865c7f"
+REVISION = "bf504d908e7ee05644f36d7db346a5036ada8c4b"
 METADATA_FILE = "desktop/src/shared/workbench-core.js"
 
 
@@ -40,8 +40,10 @@ def refresh_codex_header(text, inputs):
     text, count = re.subn(r"^# seat: [^\r\n]+ / Codex CLI$",
                          lambda _: f"# seat: {codex_label(inputs)} / Codex CLI",
                          text, flags=re.MULTILINE)
-    if count != 1:
+    if count > 1:
         raise ValueError("Expected one upstream Codex seat header")
+    if count == 0:
+        text = f"# seat: {codex_label(inputs)} / Codex CLI\n\n{text}"
     return text
 
 

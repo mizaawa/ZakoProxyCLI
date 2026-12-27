@@ -168,15 +168,32 @@ unset ZAKO_KEY
 | `BIND_ADDR` | 直接运行二进制时的监听地址；容器内固定为 `0.0.0.0:1990` |
 | `ZAKO_GID` | 容器访问 `.env` 的附加组 ID；Linux 下按文件所属组设置 |
 | `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile 配置，可在 **系统设置** 中保存到 `.env` |
+| `ZAKO_SSO_SECRET` | 可选。受信任门户免密进入控制台的共享密钥（32–256 个可打印字符）；未设置时 `/api/sso-login` 返回 404 |
 
-`PORT` 不控制监听地址或 Compose 端口映射。对公网开放前，请配置 HTTPS 反向代理和访问控制。更改安全入口后，控制台会跳转到新地址。
+`PORT` 不控制监听地址或 Compose 端口映射。对公网开放前，请配置 HTTPS 反向代理和访问控制。更改安全入口后，控制台会跳转到新地址。Compose 默认为 `proxy` 与 `updater` 两个容器启用 `json-file` 日志轮转（单文件 10 MiB，保留 3 个），无需额外配置即可避免日志无限增长。
+
+### 可选：受信任门户免密进入控制台（SSO）
+
+在 `.env` 设置 `ZAKO_SSO_SECRET` 后，控制台挂在自有后台/nginx 门禁后面时，站长从自有后台点进来可以免密拿到与管理密码登录相同的会话 Cookie，无需写入 `sessions` 表。未设置时接口始终返回 404，行为与旧版一致。
+
+门户需要为一次进入生成 `user`（必须等于当前管理员用户名）、`ts`（Unix 秒，允许 ±300 秒时钟偏差）、`nonce`（16–64 位 `[A-Za-z0-9_-]`，一次性）和 `signature = hex(HMAC-SHA256(secret, "user\nts\nnonce"))`，二选一调用：
+
+- 浏览器跳转：`GET /api/sso-login?user=…&ts=…&nonce=…&signature=…`。验签成功后 302 到当前安全入口并设置 `zako_session`。
+- 服务端调用：`POST /api/sso-login`，请求头 `X-Zako-SSO-User`、`X-Zako-SSO-Ts`、`X-Zako-SSO-Nonce`、`X-Zako-SSO-Signature`，返回 `{"ok":true}` 与同一个 Cookie。
+
+验签失败、过期、重放、用户名不匹配或 `Host`/`Origin` 不合法都会被拒绝，失败与密码登录共用每分钟 10 次的全局预算；签名请求本身不传 Cookie。首次使用前必须已在控制台完成管理员初始化，且接口走普通 HTTP 路由，不经过 `X-Console-Path` 检查——因此务必只让门户/nginx 在内部可达该路径，不要让公网直连 `/api/sso-login`。共享密钥只保存在 `.env` 中，泄露后应立即更换并重启进程。`sessions` 表仍只保存会话哈希，SSO 会话与密码登录一样在改密或退出时被吊销（change_password 会清空全部会话）。实现细节见 [v0.17.0 发布说明](docs/releases/v0.17.0.md)。
 
 </details>
 
 <details>
 <summary><strong>💾 备份与重新部署</strong></summary>
 
-**先备份 `.env` 和完整的 `/data`，尤其是 `master.key`。** 保持原 Compose 项目名和数据卷，不要执行 `docker compose down -v`，它会删除数据卷。
+**备份必须同时包含 `/data/zako.db` 与 `/data/master.key`，恢复时成对放回。** API Key 的 secret 与 `custom_instruction` 正文均用 `master.key` 做 AES-256-GCM 加密；只备份 `zako.db` 而丢失 `master.key`，这些正文与 secret 将无法解开。此外还要一并备份 `.env`。
+
+1. 最简单：停止容器后打包整个 `/data` 卷（`zako.db`、`master.key` 及 SQLite `-wal`/`-shm` 边车文件），恢复时整体放回同一卷并保持原 Compose 项目名。归档中 `zako.db` 和 `master.key` 必须来自同一份快照，不要混用不同时间点的文件。
+2. 只取数据库快照时：先停服务，再一起复制 `data/zako.db` 与 `data/master.key`；恢复时把两者放到同一 `data` 目录，保留 `master.key` 的 `0600` 权限和属主。不要执行 `docker compose down -v`，它会删除数据卷。
+
+请把备份当作凭据保护，且不要把 `master.key` 提交到 Git、贴到日志或工单里。`data/` 之外的 `.env` 包含 Turnstile、SSO 等密钥，也应随备份保存。
 
 在原 Git 项目目录运行：
 
@@ -207,6 +224,8 @@ python3 deploy.py
 
 [v0.16.3](docs/releases/v0.16.3.md) 修复上一版对 DeepSeek、MiniMax 正文的额外改写，恢复与其他模板相同的上游正文导入：保留席位正文、六个父路由和 80 个叶子策略的原文，仅沿用此前已有的 API 安装、激活和推广内容适配。
 
+[v0.17.0](docs/releases/v0.17.0.md) 同步冷咖啡上游 `bf504d908e7ee05644f36d7db346a5036ada8c4b`，更新全部 11 个席位与 11 个工作流模板并新增 6 个可选模板；接入 codex-jailbreak 的 6 个显式 GPT 固定策略（默认自动选择保持不变）；新增可选门户 SSO 免密登录、Compose 日志轮转默认值与 `zako.db` + `master.key` 成对备份说明。已有模型绑定不变。
+
 `deepseek-flash` 仍使用寒霜正文；历史 ID `coldcoffee-deepseek-v4.1-flash-v1` 同样保留寒霜来源，兼容 `deepseek-v4.1-flash` 与 `deepseek-4.1-flash`。DeepSeek 策略会附加 dsh-purge 的 API 上下文适配说明。
 
 </details>
@@ -227,6 +246,7 @@ python3 scripts/import-coldcoffee-full.py --check
 python3 scripts/import-hanshuang.py --check
 python3 scripts/import-kimi-break.py --check
 python3 scripts/import-ai-jailbreak.py --check
+python3 scripts/import-codex-jailbreak.py --check
 python3 -m unittest discover -s scripts -p 'test_*.py'
 cargo fmt --all -- --check
 cargo clippy --locked --all-targets --all-features -- -D warnings
@@ -252,15 +272,16 @@ npm run test:build
 
 | 上游 | 固定来源与本地记录 |
 | --- | --- |
-| [冷咖啡](https://github.com/3641397194-wq/gpt6-Astra) | `ec209c21af9d446124a12e8050de4c225f865c7f`；[SOURCE](profiles/coldcoffee-full/SOURCE.json) |
+| [冷咖啡](https://github.com/3641397194-wq/gpt6-Astra) | `bf504d908e7ee05644f36d7db346a5036ada8c4b`；[SOURCE](profiles/coldcoffee-full/SOURCE.json) |
 | [寒霜](https://github.com/aimeoa/hanshuang-codex) | `cf9c1537c2bd4ed8577ed6509ee665a39709d7d4`；[SOURCE](profiles/hanshuang/SOURCE.json) |
 | [kimi-break](https://github.com/YD-233/kimi-break) | `c6a7f6dfffd17c45e60f6eb965f1d4bc169cd8f6`；[SOURCE](profiles/kimi-break/SOURCE.json) |
 | [AI-Jailbreak](https://github.com/Baimuking/AI-Jailbreak) | `8c278b10f47f305546a52d7a0ce044d2c643dc71`；[SOURCE](profiles/ai-jailbreak/SOURCE.json) |
+| [codex-jailbreak](https://github.com/vunokfertoas/codex-jailbreak) | `22eff08aa3700a85b7e833bdbadba31dfc93c49c`；[SOURCE](profiles/codex-jailbreak/SOURCE.json) |
 | [gpt-instruct](https://github.com/MDX-Tom/gpt-instruct) | 项目历史快照，未确立精确上游提交；[文件哈希及说明](third_party/gpt-instruct/SOURCE.json) |
 | [dsh-purge](https://github.com/YuJunZhiXue/dsh-purge) | `6c1d638d1bdcc45ede50fc30249c753d58122a51`；[API 适配范围](profiles/dsh-purge/SOURCE.json) |
 | 默认策略 | 基于历史 GPT 策略的通用任务执行适配；[SOURCE](profiles/default.SOURCE.json) |
 
-项目仅使用上游的文本资料，不执行桌面工具、插件或安装器。运行时模板不包含启动欢迎语。第三方许可保存在 [`third_party/`](third_party/)，镜像内位于 `/app/licenses/`。寒霜快照的许可情况见 [NOTICE](third_party/hanshuang/NOTICE.md)。
+项目仅使用上游的文本资料，不执行桌面工具、插件或安装器。运行时模板不包含启动欢迎语。第三方许可保存在 [`third_party/`](third_party/)，镜像内位于 `/app/licenses/`。寒霜快照的许可情况见 [NOTICE](third_party/hanshuang/NOTICE.md)。codex-jailbreak 上游只发布四个 Codex CLI 开关名称、不发布提示词正文也不联网，本项目的六个 GPT 固定策略是其本地开关流程的显式 API 适配（默认不自动选中，可在密钥编辑器的预设库中查看或按 `profile_ids` 绑定；提示词正文不能更改客户端的审批策略、沙箱、执行覆盖或文件权限），说明见 [NOTICE](third_party/codex-jailbreak/NOTICE.md)。
 
 </details>
 

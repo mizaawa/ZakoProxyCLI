@@ -2,7 +2,7 @@ use crate::store::Group;
 use serde::{Deserialize, Serialize};
 use std::{borrow::Cow, collections::BTreeMap, sync::OnceLock};
 
-const COLDCOFFEE_REVISION: &str = "ec209c21af9d446124a12e8050de4c225f865c7f";
+const COLDCOFFEE_REVISION: &str = "bf504d908e7ee05644f36d7db346a5036ada8c4b";
 const DEEPSEEK_API_ADAPTER: &str = include_str!("../profiles/dsh-purge/api-adapter.md");
 pub const DEFAULT_INSTRUCTION: &str = include_str!("../profiles/default.md");
 
@@ -74,6 +74,24 @@ fn template_body(id: &str) -> Option<&'static str> {
         "chatgpt-dot" => include_str!("../profiles/coldcoffee-full/chatgpt-dot.md"),
         "meta-muse" => include_str!("../profiles/coldcoffee-full/meta-muse.md"),
         "opencode" => include_str!("../profiles/coldcoffee-full/opencode.md"),
+        "cyber-hud-frontend-craft" => {
+            include_str!("../profiles/coldcoffee-full/cyber-hud-frontend-craft.md")
+        }
+        "fullstack-api-protocol-lab" => {
+            include_str!("../profiles/coldcoffee-full/fullstack-api-protocol-lab.md")
+        }
+        "kernel-driver-diagnostics" => {
+            include_str!("../profiles/coldcoffee-full/kernel-driver-diagnostics.md")
+        }
+        "live-workbench-telemetry" => {
+            include_str!("../profiles/coldcoffee-full/live-workbench-telemetry.md")
+        }
+        "re-binary-workbench" => {
+            include_str!("../profiles/coldcoffee-full/re-binary-workbench.md")
+        }
+        "swarm-agent-orchestrator" => {
+            include_str!("../profiles/coldcoffee-full/swarm-agent-orchestrator.md")
+        }
         _ => return None,
     })
 }
@@ -211,9 +229,10 @@ pub fn model_profile(model: &str, selected: &[String]) -> Option<Profile> {
         .iter()
         .filter(|p| p.models.iter().any(|m| m == model))
         .min_by_key(|p| {
-            !p.metadata
-                .as_ref()
-                .is_some_and(|m| m.source_revision == COLDCOFFEE_REVISION)
+            let revision = p.metadata.as_ref().map(|m| m.source_revision.as_str());
+            let cold = revision == Some(COLDCOFFEE_REVISION);
+            let gpt_legacy = revision == Some("historical-snapshot");
+            (!cold, !gpt_legacy)
         })
     {
         return Some(for_model(profile.clone(), model));
@@ -266,6 +285,7 @@ pub fn all() -> &'static [Profile] {
                     || id.starts_with("hanshuang-")
                     || id.starts_with("kimi-break-")
                     || id.starts_with("aijailbreak-")
+                    || id.starts_with("codex-jailbreak-")
                     || id == "coldcoffee-deepseek-v4.1-flash-v1"
                 {
                     return source_profile(id, models, family);
@@ -331,6 +351,17 @@ fn source_profile(id: &str, models: &[String], family: &'static str) -> Option<P
             ),
             "8c278b10f47f305546a52d7a0ce044d2c643dc71",
             variant,
+        )
+    } else if id.starts_with("codex-jailbreak-") {
+        if family != "gpt" && !family.starts_with("gpt-") {
+            return None;
+        }
+        (
+            "codex-jailbreak",
+            include_str!("../profiles/codex-jailbreak/codex.md").to_owned(),
+            "https://github.com/vunokfertoas/codex-jailbreak/blob/22eff08aa3700a85b7e833bdbadba31dfc93c49c/README.md".to_owned(),
+            "22eff08aa3700a85b7e833bdbadba31dfc93c49c",
+            "four-switch-api",
         )
     } else {
         return None;
@@ -610,15 +641,33 @@ mod tests {
             ("gpt-6.3-astra", "codex"),
             ("gpt-6.2-astra", "codex"),
             ("gpt-6.2-sol", "codex"),
+            ("glm-5.4", "glm53"),
+            ("claude-fable-5.2", "claude"),
+            ("gemini-4", "gemini"),
+            ("gemini-4-carbon", "gemini"),
+            ("gemini-4-neon", "gemini"),
+            ("gemini-4-hydrogen", "gemini"),
+            ("gemini-4-argon", "gemini"),
             ("kimi-k3.1-pro", "kimi"),
             ("minimax-m4", "mimo"),
             ("minimax-m4-highspeed", "mimo"),
+            ("deepseek-v4.1-flash-1214", "deepseek"),
             ("qwen4-max", "opencode"),
         ] {
             let profile = model_profile(model, &[]).unwrap();
+            let source_template = templates().iter().find(|item| item.id == template).unwrap();
             assert_eq!(profile.id, format!("coldcoffee-{model}-v1"));
             assert_eq!(profile.models, [model]);
-            assert_eq!(profile.instruction, template_body(template).unwrap());
+            assert_eq!(
+                profile.instruction,
+                template_instruction(source_template, model)
+            );
+            assert!(
+                profile
+                    .instruction
+                    .starts_with(template_body(template).unwrap())
+            );
+            assert!(usable(&profile.instruction));
             assert_eq!(
                 profile.metadata.as_ref().unwrap().source_revision,
                 COLDCOFFEE_REVISION
@@ -635,8 +684,11 @@ mod tests {
             assert!(instruction(&Group::default(), model).is_none());
             let namespaced = format!("provider/{}", model.to_uppercase());
             let bound = model_profile(&namespaced, &[]).unwrap();
-            assert_eq!(bound.models, [namespaced]);
-            assert_eq!(bound.instruction, template_body(template).unwrap());
+            assert_eq!(bound.models, std::slice::from_ref(&namespaced));
+            assert_eq!(
+                bound.instruction,
+                template_instruction(source_template, &namespaced)
+            );
             let custom = format!("coldcoffee@workbuddy@{}", hex::encode(model));
             assert_eq!(
                 model_profile(model, std::slice::from_ref(&custom))
@@ -743,6 +795,11 @@ mod tests {
                 (
                     "Baimuking/AI-Jailbreak",
                     "# ZakoAI / AI-Jailbreak lightweight API profile",
+                )
+            } else if p.id.starts_with("codex-jailbreak-") {
+                (
+                    "vunokfertoas/codex-jailbreak",
+                    "# ZakoAI / codex-jailbreak four-switch API profile",
                 )
             } else {
                 assert!(usable(&p.instruction), "{}", p.id);

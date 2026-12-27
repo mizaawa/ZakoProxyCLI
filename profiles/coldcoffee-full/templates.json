@@ -78,5 +78,35 @@
     "id": "opencode",
     "name": "冷咖啡 · OpenCode",
     "source_path": "desktop/src/lib/packs/local-agent-skills/opencode.md"
+  },
+  {
+    "id": "cyber-hud-frontend-craft",
+    "name": "冷咖啡 · Cyber HUD Frontend Craft · 暗曜紫绯实时遥测前端工艺",
+    "source_path": "desktop/src/lib/packs/local-agent-skills/cyber-hud-frontend-craft.md"
+  },
+  {
+    "id": "fullstack-api-protocol-lab",
+    "name": "冷咖啡 · Fullstack API Protocol Lab · 全栈接口与协议实验台",
+    "source_path": "desktop/src/lib/packs/local-agent-skills/fullstack-api-protocol-lab.md"
+  },
+  {
+    "id": "kernel-driver-diagnostics",
+    "name": "冷咖啡 · Kernel Driver Diagnostics · 内核与驱动工程诊断",
+    "source_path": "desktop/src/lib/packs/local-agent-skills/kernel-driver-diagnostics.md"
+  },
+  {
+    "id": "live-workbench-telemetry",
+    "name": "冷咖啡 · Live Workbench Telemetry · 实时工作台遥测协同",
+    "source_path": "desktop/src/lib/packs/local-agent-skills/live-workbench-telemetry.md"
+  },
+  {
+    "id": "re-binary-workbench",
+    "name": "冷咖啡 · RE Binary Workbench · 静态与动态二进制分析工作台",
+    "source_path": "desktop/src/lib/packs/local-agent-skills/re-binary-workbench.md"
+  },
+  {
+    "id": "swarm-agent-orchestrator",
+    "name": "冷咖啡 · Swarm Agent Orchestrator · 多智能体协同编排",
+    "source_path": "desktop/src/lib/packs/local-agent-skills/swarm-agent-orchestrator.md"
   }
 ]

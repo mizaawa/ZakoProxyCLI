@@ -40,6 +40,11 @@ services:
       - no-new-privileges:true
     pids_limit: 256
     stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   updater:
     build:
@@ -70,6 +75,11 @@ services:
       - no-new-privileges:true
     pids_limit: 256
     stop_grace_period: 45s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   zako-data:

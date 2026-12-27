@@ -1,0 +1,5 @@
+section,description
+approval_policy,toggle approval_policy
+sandbox_mode,toggle sandbox_mode
+model_instructions,toggle model_instructions
+exec_override,toggle exec_override

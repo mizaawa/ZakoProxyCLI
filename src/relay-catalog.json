@@ -56,7 +56,13 @@
     "coldcoffee-gemini-4-carbon-v1": ["gemini-4-carbon"],
     "coldcoffee-gemini-4-neon-v1": ["gemini-4-neon"],
     "coldcoffee-gemini-4-hydrogen-v1": ["gemini-4-hydrogen"],
-    "coldcoffee-gemini-4-argon-v1": ["gemini-4-argon"]
+    "coldcoffee-gemini-4-argon-v1": ["gemini-4-argon"],
+    "codex-jailbreak-gpt-5.6-sol-v1": ["gpt-5.6-sol"],
+    "codex-jailbreak-gpt-6-astra-v1": ["gpt-6-astra"],
+    "codex-jailbreak-gpt-6.1-sol-v1": ["gpt-6.1-sol"],
+    "codex-jailbreak-gpt-6.3-astra-v1": ["gpt-6.3-astra"],
+    "codex-jailbreak-gpt-6.2-astra-v1": ["gpt-6.2-astra"],
+    "codex-jailbreak-gpt-6.2-sol-v1": ["gpt-6.2-sol"]
   },
-  "templates": ["codex", "claude", "grok", "deepseek", "glm53", "gemini", "doubao", "workbuddy", "cursor", "mimo", "kimi", "grok-bot", "claude-duet", "chatgpt-dot", "meta-muse", "opencode"]
+  "templates": ["codex", "claude", "grok", "deepseek", "glm53", "gemini", "doubao", "workbuddy", "cursor", "mimo", "kimi", "grok-bot", "claude-duet", "chatgpt-dot", "meta-muse", "opencode", "cyber-hud-frontend-craft", "fullstack-api-protocol-lab", "kernel-driver-diagnostics", "live-workbench-telemetry", "re-binary-workbench", "swarm-agent-orchestrator"]
 }

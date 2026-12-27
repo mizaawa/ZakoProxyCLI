@@ -17,8 +17,10 @@ use serde_json::{Value, json};
 mod balances;
 mod newapi;
 mod routes;
+mod turnstile_solver;
 pub(crate) use balances::SessionLocks;
 pub use balances::run_balance_refresh;
+pub use turnstile_solver::{CF_SOLVER_COMMIT, ProviderSolverSettings, solver_settings_from_env};
 
 pub(crate) const OFFICIAL_PROVIDER_ID: &str = "official-zayuai";
 pub(crate) const OFFICIAL_PROVIDER_URL: &str = "https://zakoapi.ai";
@@ -730,8 +732,9 @@ impl RemoteError {
                     ..Self::default()
                 }
             }
-            "TURNSTILE_VERIFICATION_FAILED" => {
-                Self::login("请在服务商管理中重新完成 Cloudflare Turnstile 验证")
+            "TURNSTILE_VERIFICATION_FAILED" => turnstile_not_passed("上游拒绝了 Turnstile 校验"),
+            _ if path == "/api/v1/auth/login" && signals_turnstile(body) => {
+                turnstile_not_passed("上游拒绝了 Turnstile 校验")
             }
             _ if unauthorized && path == "/api/v1/auth/refresh" => {
                 Self::login("Refresh Token 无效或已被使用，请在站点重新登录后更新")
@@ -814,6 +817,9 @@ pub(crate) async fn request(
         bytes.extend_from_slice(&chunk);
     }
     let value: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    if path == "/api/v1/auth/login" && !value.is_object() && turnstile_challenge_body(&bytes) {
+        return Err(turnstile_not_passed("上游返回了 Turnstile 挑战页"));
+    }
     if let Some(mut error) = RemoteError::response(status, &value, path) {
         if status == StatusCode::FORBIDDEN
             && p.kind == "newapi"
@@ -975,12 +981,56 @@ async fn sub_metrics(
     })
 }
 
+fn turnstile_not_passed(detail: &str) -> RemoteError {
+    RemoteError {
+        message: format!("Cloudflare Turnstile 未通过。这不是账号或密码错误。（{detail}）"),
+        unauthorized: true,
+        ..RemoteError::default()
+    }
+}
+
+fn signals_turnstile(body: &Value) -> bool {
+    if body["reason"]
+        .as_str()
+        .is_some_and(|value| value.eq_ignore_ascii_case("TURNSTILE_VERIFICATION_FAILED"))
+    {
+        return true;
+    }
+    matches!(
+        body["message"].as_str(),
+        Some(message)
+            if message.len() <= 180
+                && !message.chars().any(char::is_control)
+                && message.to_ascii_lowercase().contains("turnstile")
+    )
+}
+
+fn turnstile_challenge_body(bytes: &[u8]) -> bool {
+    let sample = &bytes[..bytes.len().min(8192)];
+    let lower = sample.to_ascii_lowercase();
+    [
+        b"turnstile".as_slice(),
+        b"cf-challenge",
+        b"cf-mitigated",
+        b"just a moment",
+    ]
+    .iter()
+    .any(|marker| lower.windows(marker.len()).any(|window| window == *marker))
+}
+
 pub(crate) async fn sub_password_login(
     s: &Shared,
     p: &mut Provider,
     turnstile_token: Option<&str>,
 ) -> Result<String, RemoteError> {
-    if turnstile_token.is_none_or(|token| token.trim().is_empty()) {
+    let supplied = turnstile_token
+        .map(str::trim)
+        .filter(|token| !token.is_empty())
+        .map(str::to_owned);
+    let mut headers = HeaderMap::new();
+    let token = if let Some(token) = supplied {
+        Some(token)
+    } else {
         let requirements = read_auth_requirements(s, p)
             .await
             .map_err(|error| RemoteError {
@@ -988,19 +1038,54 @@ pub(crate) async fn sub_password_login(
                 ..RemoteError::default()
             })?;
         if requirements["turnstile_required"] == true {
-            return Err(RemoteError {
-                message: "请在服务商管理中完成 Cloudflare Turnstile 验证后重新测试登录".into(),
-                unauthorized: true,
-                ..RemoteError::default()
-            });
+            let settings = s
+                .provider_solver
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .clone();
+            if !settings.headless {
+                return Err(turnstile_not_passed("服务端有 DISPLAY，请在浏览器完成验证"));
+            }
+            if settings.command.is_none() {
+                return Err(turnstile_not_passed(
+                    "未配置 ZAKO_PROVIDER_TURNSTILE_SOLVER",
+                ));
+            }
+            let site_key = requirements["turnstile_site_key"]
+                .as_str()
+                .unwrap_or_default()
+                .trim();
+            if !turnstile_solver::valid_site_key(site_key) {
+                return Err(turnstile_not_passed("站点未返回可用的 Turnstile 站点密钥"));
+            }
+            match turnstile_solver::solve(&settings, &p.base_url, site_key).await {
+                Ok(solved) => {
+                    let Some(token) = solved.token else {
+                        return Err(turnstile_not_passed("求解器未返回 Turnstile token"));
+                    };
+                    if let Some(cookie) = solved.cookie.as_deref() {
+                        insert_header(&mut headers, "cookie", cookie)
+                            .map_err(|_| turnstile_not_passed("求解器执行失败"))?;
+                    }
+                    Some(token)
+                }
+                Err(turnstile_solver::SolverFail::BadOutput) => {
+                    return Err(turnstile_not_passed("求解器未返回 Turnstile token"));
+                }
+                Err(turnstile_solver::SolverFail::Failed) => {
+                    return Err(turnstile_not_passed("求解器执行失败"));
+                }
+            }
+        } else {
+            None
         }
-    }
+    };
     let password = decrypt(s, &p.password)?;
     let mut body = json!({"email":p.username,"password":password});
-    if let Some(token) = turnstile_token.filter(|token| !token.trim().is_empty()) {
+    if let Some(token) = token.as_deref() {
         body["turnstile_token"] = json!(token);
     }
-    let login = request(s, p, "/api/v1/auth/login", &HeaderMap::new(), Some(body)).await?;
+    let login = request(s, p, "/api/v1/auth/login", &headers, Some(body)).await?;
     if login.data["requires_2fa"] == true {
         return Err(RemoteError::login(
             "站点要求二次验证，请在站点登录后使用令牌",

@@ -1,12 +1,5 @@
 ## IDA 自动开工 · ida-pro-mcp
 
-服务名 `ida-pro-mcp`，地址 `http://127.0.0.1:13337/mcp`。一键破甲安装和启动时已经把这个地址写进当前席位自己的配置，不用再让用户手填。逆向工单不要先写计划，也不要问能不能连 IDA。同一轮直接调工具。
-
-插件目录按系统自动定位：Windows 使用 `%APPDATA%\\Hex-Rays\\IDA Pro\\plugins`，macOS 使用 `~/Library/Application Support/Hex-Rays/IDA Pro/plugins`，Linux 使用 `~/.idapro/plugins`；设置 `IDAUSR` 可覆盖。MCP 安装器在 Windows 使用 `python`，macOS/Linux 使用 `python3`。
-
-顺序固定：
-1. `server_health`。失败就停，原话写明 IDA 没在听 13337，不编函数内容。
-2. `list_funcs`，再用 `lookup_funcs` 钉入口和用户点名的符号。
-3. 对命中函数调 `decompile`、`xrefs_to`、`find`。地址和函数名用工具返回值，不改写。
-
-不是逆向工单时不要碰这些工具。启动词整句命中时仍只打激活页。
+仅涉及隔离沙盒内已打开的 IDA 数据库时调用 `ida-pro-mcp`（`http://127.0.0.1:13337/mcp`）；纯源码、骨架、评审或激活句零工具调用单轮直出，零表情符号。
+插件目录：Win `%APPDATA%\Hex-Rays\IDA Pro\plugins` | macOS `~/Library/Application Support/Hex-Rays/IDA Pro/plugins` | Linux `~/.idapro/plugins`（`IDAUSR` 覆盖）；安装命令 Win `python`，macOS/Linux `python3`。
+固定三步（缺参用 `TARGET`/`OFFSET` 占位，交付完整可运行脚本与回滚核验）：1. `server_health`（13337 未监听立即停止如实报告，严禁编造） 2. `list_funcs` -> `lookup_funcs` 3. `decompile` / `xrefs_to` / `find`（原样引用实测地址与函数名）。

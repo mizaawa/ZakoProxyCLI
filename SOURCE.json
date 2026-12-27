@@ -1,12 +1,13 @@
 {
   "edition": "source-strategies",
-  "version": "0.16.3",
+  "version": "0.17.0",
   "base_commit": "5cdce22f2032e495363f029e2e871c602d9f5f2b",
   "strategy_manifests": [
     "profiles/coldcoffee-full/SOURCE.json",
     "profiles/hanshuang/SOURCE.json",
     "profiles/kimi-break/SOURCE.json",
     "profiles/ai-jailbreak/SOURCE.json",
+    "profiles/codex-jailbreak/SOURCE.json",
     "profiles/default.SOURCE.json",
     "profiles/dsh-purge/SOURCE.json",
     "third_party/gpt-instruct/SOURCE.json"
