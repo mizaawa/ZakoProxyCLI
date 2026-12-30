@@ -27,26 +27,6 @@ def seat_labels(inputs):
     return labels
 
 
-def codex_label(inputs):
-    label = seat_labels(inputs).get("codex")
-    if not label:
-        raise ValueError("Missing upstream Codex seat label")
-    return label
-
-
-def refresh_codex_header(text, inputs):
-    # Normalize the display header to the pinned workbench label without
-    # changing the upstream task rules.
-    text, count = re.subn(r"^# seat: [^\r\n]+ / Codex CLI$",
-                         lambda _: f"# seat: {codex_label(inputs)} / Codex CLI",
-                         text, flags=re.MULTILINE)
-    if count > 1:
-        raise ValueError("Expected one upstream Codex seat header")
-    if count == 0:
-        text = f"# seat: {codex_label(inputs)} / Codex CLI\n\n{text}"
-    return text
-
-
 def atomic_write(path, data):
     if path.exists() and path.read_bytes() == data:
         return

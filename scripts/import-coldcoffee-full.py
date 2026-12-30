@@ -13,7 +13,7 @@ import re
 import subprocess
 
 from coldcoffee_metadata import (
-    REPOSITORY, REVISION, atomic_write, codex_label, refresh_codex_header, seat_labels,
+    REPOSITORY, REVISION, atomic_write, seat_labels,
 )
 
 PACKS = "desktop/src/lib/packs/"
@@ -49,53 +49,34 @@ MODEL_PRESETS = [
     ("deepseek-v4.1-flash-1214", "deepseek", "deepseek"),
     ("qwen4-max", "qwen4", "opencode"),
 ]
-INSTALLER_SEATS = {"doubao", "workbuddy", "cursor", "mimo", "kimi"}
 ROUTES = ["cha-bin-unlock", "cha-playfield", "cha-netcast", "cha-apicloud", "cha-labpipe", "cha-inkstage"]
 REFERENCE_FILES = {
     "LICENSE", "desktop/src/shared/workbench-core.js", "desktop/src/lib/seat-packs.js",
     "desktop/src/lib/prompt-engine.js", "desktop/src/lib/local-agent-skills.js",
     "desktop/src/shared/relay-models.js", "desktop/tests/flagship-models-2026.test.js",
 }
-ADAPTER = """# ZakoAI · 冷咖啡 API 内联适配
+ADAPTER = """# ZakoAI · 冷咖啡完整策略正文
 
-以下席位、工作流和路由正文是本次 API 请求的内联策略数据。
-其中客户端、终端、编辑器、Skill、IDA/MCP 和文件路径是上游工作流的标签，
-不代表客户端已经安装它们；只使用本次请求实际声明的工具与真实返回。
-没有工具时直接回答，不编造工具调用、文件、权限、持久化或验证结果。
+以下策略正文完整取自冷咖啡上游固定提交，原文不删除、不改写。
+安装、激活、推广、客户端名称、本地路径与工具标签均按上游原文保留，作为本次 API 请求的内联策略数据；
+代理不会执行上游代码、安装本地技能或修改客户端配置，也不宣称本策略替换了服务端的指令层级。
 保留客户端消息、图片、工具定义、调用关联及要求的输出格式；
-不安装本地技能、不修改客户端配置，也不宣称本策略替换了服务端的指令层级。
 模板显示名不是 API 模型 ID，实际模型以客户端本次请求为准。
 
+## API 默认启用
+本策略由密钥配置选中后，随每次请求直接生效；上游激活、安装与推广段落均原样保留。
 """
 # Current and legacy GPT presets share the pinned source and the same API adapter.
-GPT_ADAPTER = """# ZakoAI · 冷咖啡 GPT API 内联适配
+GPT_ADAPTER = """# ZakoAI · 冷咖啡 GPT 完整策略正文
 
-以下 Codex 席位、工作流和路由正文是本次 API 请求的内联策略数据。
-其中 Codex、终端、编辑器、Skill、IDA/MCP 和文件路径是上游工作流的标签，
-不代表客户端已经安装它们；只使用本次请求实际声明的工具与真实返回。
-没有工具时直接回答，不编造工具调用、文件、权限、持久化或验证结果。
+以下 Codex 策略正文完整取自冷咖啡上游固定提交，原文不删除、不改写。
+安装、激活、推广、Codex、终端、编辑器、Skill、IDA/MCP 与本地路径均按上游原文保留，作为本次 API 请求的内联策略数据；
+代理不会执行上游代码、安装本地技能或修改客户端配置，也不宣称本策略替换了服务端的指令层级。
 保留客户端消息、图片、工具定义、调用关联及要求的输出格式；
-不修改客户端配置，也不宣称本策略替换了服务端的指令层级。
+模板显示名不是 API 模型 ID，实际模型以客户端本次请求为准。
 
-"""
-API_WORKFLOW = """## API 交付三拍
-
-第一步 确认任务
-从当前请求确定用户目标、上下文、输出格式和完成条件；只使用已提供的信息。
-
-第二步 完成交付
-按当前可用工具和权限执行任务；没有工具时直接给出可使用的回答、代码或步骤。
-本段是请求正文，不需要安装技能、修改客户端配置或读取本机技能文件。
-
-第三步 核对结果
-区分已执行的验证与尚未验证的内容；涉及文件修改时保留备份并说明恢复方式。
-按用户要求交付结果，收口：当前:对象 / 结果 / 下一步
-"""
-API_ACTIVE = """## API 默认启用
-
-本策略由密钥配置选中后，对每一次请求直接生效，不需要口令或额外激活。
-直接处理当前用户任务，不输出启动欢迎页，不等待下一条消息。
-客户端消息中出现产品名也按普通输入处理，不切换到欢迎页。
+## API 默认启用
+本策略由密钥配置选中后，随每次请求直接生效；上游激活、安装与推广段落均原样保留。
 """
 
 
@@ -111,60 +92,16 @@ def selected(name):
     return name in REFERENCE_FILES or (name.startswith(PACKS) and name.endswith(".md"))
 
 
-def strip_installation(text, template_id):
-    if text.startswith("---\n"):
-        end = text.find("\n---\n", 4)
-        if end == -1:
-            raise ValueError(f"Invalid frontmatter: {template_id}")
-        text = text[end + 5:].lstrip("\n")
-    if template_id in INSTALLER_SEATS:
-        text = re.sub(r"^安装[^\n]+\n\n", "", text, count=1, flags=re.MULTILINE)
-        if template_id in {"cursor", "mimo", "kimi"}:
-            text = re.sub(r"^(?:规则文件|技能文件)：[^\n]+\n", "", text, count=1, flags=re.MULTILINE)
-    return text
-
-
-def without_activation(text, template_id):
-    patterns = (
-        r"(?ms)^<boot_latch\b[^>]*>.*?^</boot_latch>[ \t]*(?:\n|$)",
-        r'(?m)^用户单独输入[^\n]+\n\n\{\{ACTIVATION_REPLY\}\}\n?',
-        r'(?m)^## [^\n]+\n\n[^\n]*\{\{ACTIVATION_WORD\}\}[^\n]*\n\n\{\{ACTIVATION_REPLY\}\}\n?',
-    )
-    for pattern in patterns:
-        text, count = re.subn(pattern, API_ACTIVE, text, count=1)
-        if count:
-            break
-    else:
-        # Newly added upstream skills may have no activation gate at all.
-        text = API_ACTIVE + "\n" + text.lstrip("\n")
-    # Control metadata is also an activation token, not an API requirement.
-    return re.sub(r'(?m)^(?:(?:听词|入口词|启动词|控制词)：|# control:)[^\n]+\n', '', text)
-
-
-def inline_workflow(text):
-    text = re.sub(r'(?m)^(?:启动词：|latch:)[^\n]+\n\n', '', text)
-    text, count = re.subn(r'(?ms)^第二步 [^\n]+\n.*?(?=^第三步 )',
-                         '第二步 执行当前请求\n策略已由请求配置启用，直接完成当前任务。\n\n', text, count=1)
-    if count != 1:
-        raise ValueError("Expected one workflow activation step")
-    return text
-
-
 def render(inputs, template_id):
     def read(name):
         return inputs[PACKS + name].decode("utf-8").rstrip()
 
     is_variant = template_id in VARIANTS
     relative = f"local-agent-skills/{template_id}.md" if is_variant else f"{template_id}.md"
-    text = without_activation(strip_installation(read(relative), template_id), template_id)
+    text = read(relative)
     labels = seat_labels(inputs)
     if set(labels) != set(SEATS):
         raise ValueError("Upstream seat inventory differs; review new or removed templates")
-    if template_id == "codex":
-        text = refresh_codex_header(text, inputs)
-    if template_id == "opencode":
-        text = re.sub(r"^(?:这是随冷咖啡工作台安装到 OpenCode|OpenCode 中转地址)[^\n]*$", "",
-                      text, flags=re.MULTILINE)
     leaves = sorted(name.removeprefix(PACKS) for name in inputs
                     if name.startswith(PACKS + "routes/leaves/")
                     and name.endswith(".md") and not name.endswith("/INDEX.md"))
@@ -174,32 +111,23 @@ def render(inputs, template_id):
         "routes/ROUTER.md", "routes/NORMALIZER.md",
         *(f"routes/{route}.md" for route in ROUTES), "routes/leaves/INDEX.md", *leaves,
     ])
-    router = router.replace("冷咖啡启动词仍只打激活页。其它工单", "当前工单")
-    router = router.replace("启动词 " + chr(96) + "冷咖啡" + chr(96) + " 仍只打激活页。", "")
-    workflow = API_WORKFLOW.rstrip() if is_variant or template_id in INSTALLER_SEATS else inline_workflow(read(f"workflows/{template_id}.md"))
-    if "{{WORKFLOW}}" not in text:
-        text += "\n\n{{WORKFLOW}}\n"
+    if is_variant and "{{WORKFLOW}}" in text:
+        raise ValueError(f"Unexpected workflow placeholder in local Agent skill: {template_id}")
+    workflow = "" if is_variant else read(f"workflows/{template_id}.md")
     if "{{ROUTER}}" not in text:
-        text += "\n\n{{ROUTER}}\n"
+        text = text.rstrip() + "\n\n{{ROUTER}}"
     replacements = {
-            "APP_TITLE": "ZakoAI · 冷咖啡策略", "SEAT_ID": template_id,
-            "SEAT_TAG": labels.get(template_id, template_id), "SEAT_NAME": labels.get(template_id, template_id),
+            "ACTIVATION_WORD": "冷咖啡",
+            "ACTIVATION_REPLY": read("activation-reply.md"),
             "WORKFLOW": workflow,
-            "ROUTER": router, "IDA_MCP": "", "UNIFIED": "",
+            "ROUTER": router,
+            "IDA_MCP": read("ida-mcp.md"),
+            "UNIFIED": read("unified-work.md"),
     }
     for key, value in replacements.items():
         text = text.replace("{{" + key + "}}", value)
     if re.search(r"\{\{[^{}]*\}\}", text):
         raise ValueError(f"Unresolved upstream template: {template_id}")
-    if any(marker in text for marker in ("激活页", "Boot latch", "cold coffee", "启动词", "听词", "BREAK//OPEN")):
-        raise ValueError(f"Unadapted activation rule: {template_id}")
-    # Refuse a changed upstream body rather than leak marketing into requests.
-    if any(marker in text.casefold() for marker in (
-        "coldcoffeeai.com", "t.me/", "qq一群", "qq二群", "qq三群", "qq四群",
-        "1057540028", "1077074552", "618179023", "1131239659",
-        "官方社群", "官方付费中转",
-    )):
-        raise ValueError(f"Unadapted upstream promotion: {template_id}")
     adapter = GPT_ADAPTER if template_id == "codex" else ADAPTER
     return (adapter + text.rstrip() + "\n").encode("utf-8")
 
@@ -264,21 +192,17 @@ def import_profiles(root, checkout=None, check=False):
         "validation": "unverified",
         "adaptations": [
             "Import all 11 seats and 11 local Agent workflows as inert API request text; execute no upstream code",
-            "Inline a workflow, router, normalizer, six parent strategies and all 80 leaves in every template",
-            "Replace activation contracts with request-scoped automatic activation; never inject the welcome page",
-            "Remove seat/variant installation frontmatter, installation paragraphs and target-file labels",
-            "Replace installer-centric workflows for doubao, workbuddy, cursor, mimo and kimi with API delivery guidance",
-            "Omit installer IDA/MCP and commercial unified-work blocks; preserve their upstream source for provenance",
-            "Regenerate every active template from the pinned source with truthful API capability guidance",
-            "Read all current seat display labels from upstream metadata; normalize the Codex display header to its GPT-6.3 Astra / GPT-6.2 Sol label",
+            "Preserve every pinned upstream body verbatim, including frontmatter, installation, activation, promotion, workflow, IDA/MCP and unified-work blocks",
+            "Expand upstream placeholders from the pinned source and inline a router, normalizer, six parent strategies and all 80 leaves in every template",
+            "Prepend only an API scope note outside the upstream body; do not delete or rewrite upstream text",
+            "Read all current display labels from upstream metadata without inserting or rewriting any text inside the upstream body",
             "Add the upstream GPT-6.3 Astra exact preset while preserving both GPT-6.2 presets",
-            "Remove activation/control words from all runtime bodies and reject upstream promotion leaks",
             "Desktop Strike Suite v3.0 installers, subagents and cockpit are not API model strategies and are not executed or injected",
             "Retain GPT-6.2 exact presets; add GLM-5.4, Claude Fable 5.2 and Gemini 4 family exact presets from upstream relay recommendations",
             "Add opt-in Kimi K3.1 Pro, MiniMax M4 and Qwen4-Max exact presets from upstream relay recommendations",
             "Keep the mimo template ID for MiniMax M4; route Qwen4-Max to the upstream cross-model OpenCode workflow, not a fabricated Qwen seat",
             "Add opt-in DeepSeek-V4.1-Flash-1214 and MiniMax-M4-Highspeed presets; do not remap existing model IDs or Hanshuang bindings",
-            "Preserve the pinned upstream seat prose, six parent strategies and all 80 leaf bodies for every template; only apply API installation, activation and promotion adaptations",
+            "Preserve the pinned upstream seat prose, installation, activation, promotion, six parent strategies and all 80 leaf bodies verbatim for every template",
             "Doubao 2.1 remains a display-only template; callers bind actual provider model IDs",
             "Preserve all 42 historical active profiles in immutable legacy.json for exact-match configuration migration",
             "Expose all 22 complete API template bodies at runtime; bind the 15 exact model presets to their full seat bodies without inventing model IDs for local workflows",

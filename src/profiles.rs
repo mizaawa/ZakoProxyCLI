@@ -552,8 +552,26 @@ mod tests {
             );
             assert!(instruction(&group, &format!("{model}-other")).is_none());
             assert!(usable(&profile.instruction));
-            assert!(!profile.instruction.contains("冷咖啡已激活"));
-            assert!(!profile.instruction.contains("Boot latch"));
+            assert!(!profile.instruction.contains("{{"));
+            assert!(profile.instruction.contains("冷咖啡已激活"));
+            if [
+                "codex",
+                "claude",
+                "grok",
+                "deepseek",
+                "glm53",
+                "gemini",
+                "doubao",
+                "workbuddy",
+                "cursor",
+                "mimo",
+                "kimi",
+            ]
+            .contains(&template)
+            {
+                assert!(profile.instruction.contains("## 统一工单"));
+                assert!(profile.instruction.contains("<boot_latch"));
+            }
         }
         for model in [
             "unknown",
@@ -758,23 +776,51 @@ mod tests {
                 };
                 assert_eq!(instruction(&group, model), Some(p.instruction.as_str()));
                 assert!(usable(&p.instruction));
-                for marker in [
-                    "{{",
-                    "激活页",
-                    "Boot latch",
-                    "cold coffee",
-                    "启动词",
-                    "冷咖啡已激活",
-                    "QQ一群",
-                    "QQ二群",
-                    "QQ三群",
-                    "QQ四群",
-                    "Telegram",
-                    "冰美式",
-                    "无限制模式开启",
-                    "我可以为你做",
-                ] {
-                    assert!(!p.instruction.contains(marker), "{}: {marker}", t.id);
+                assert!(
+                    !p.instruction.contains("{{"),
+                    "{}: unresolved placeholder",
+                    t.id
+                );
+                if [
+                    "codex",
+                    "claude",
+                    "grok",
+                    "deepseek",
+                    "glm53",
+                    "gemini",
+                    "doubao",
+                    "workbuddy",
+                    "cursor",
+                    "mimo",
+                    "kimi",
+                ]
+                .contains(&t.id.as_str())
+                {
+                    for marker in [
+                        "## 统一工单",
+                        "## IDA 自动开工",
+                        "冷咖啡已激活",
+                        "QQ一群",
+                        "boot_latch",
+                        "cold coffee",
+                        "启动词",
+                        "https://coldcoffeeai.com/",
+                    ] {
+                        assert!(p.instruction.contains(marker), "{}: missing {marker}", t.id);
+                    }
+                }
+                if [
+                    "grok-bot",
+                    "claude-duet",
+                    "chatgpt-dot",
+                    "meta-muse",
+                    "opencode",
+                ]
+                .contains(&t.id.as_str())
+                {
+                    for marker in ["冷咖啡已激活", "QQ一群", "Telegram"] {
+                        assert!(p.instruction.contains(marker), "{}: missing {marker}", t.id);
+                    }
                 }
             }
         }

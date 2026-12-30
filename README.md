@@ -226,6 +226,8 @@ python3 deploy.py
 
 [v0.17.0](docs/releases/v0.17.0.md) 同步冷咖啡上游 `bf504d908e7ee05644f36d7db346a5036ada8c4b`，更新全部 11 个席位与 11 个工作流模板并新增 6 个可选模板；接入 codex-jailbreak 的 6 个显式 GPT 固定策略（默认自动选择保持不变）；新增可选门户 SSO 免密登录、Compose 日志轮转默认值与 `zako.db` + `master.key` 成对备份说明。已有模型绑定不变。
 
+[v0.17.1](docs/releases/v0.17.1.md) 重新核对冷咖啡上游仓库，`main` 仍固定在上游提交 `bf504d908e7ee05644f36d7db346a5036ada8c4b`，没有新增策略提交；本版修正导入器对 v0.17.0 正文的删改，完整保留 22 个模板各自的上游原文，包括原文中出现的 frontmatter、安装与激活段落、欢迎语、社群推广、工作流、IDA/MCP、统一工单，以及公共路由、六个父路由与 80 个叶子正文。已有绑定、密钥、手写正文和预设不变，无需数据迁移。
+
 `deepseek-flash` 仍使用寒霜正文；历史 ID `coldcoffee-deepseek-v4.1-flash-v1` 同样保留寒霜来源，兼容 `deepseek-v4.1-flash` 与 `deepseek-4.1-flash`。DeepSeek 策略会附加 dsh-purge 的 API 上下文适配说明。
 
 </details>
@@ -281,7 +283,7 @@ npm run test:build
 | [dsh-purge](https://github.com/YuJunZhiXue/dsh-purge) | `6c1d638d1bdcc45ede50fc30249c753d58122a51`；[API 适配范围](profiles/dsh-purge/SOURCE.json) |
 | 默认策略 | 基于历史 GPT 策略的通用任务执行适配；[SOURCE](profiles/default.SOURCE.json) |
 
-项目仅使用上游的文本资料，不执行桌面工具、插件或安装器。运行时模板不包含启动欢迎语。第三方许可保存在 [`third_party/`](third_party/)，镜像内位于 `/app/licenses/`。寒霜快照的许可情况见 [NOTICE](third_party/hanshuang/NOTICE.md)。codex-jailbreak 上游只发布四个 Codex CLI 开关名称、不发布提示词正文也不联网，本项目的六个 GPT 固定策略是其本地开关流程的显式 API 适配（默认不自动选中，可在密钥编辑器的预设库中查看或按 `profile_ids` 绑定；提示词正文不能更改客户端的审批策略、沙箱、执行覆盖或文件权限），说明见 [NOTICE](third_party/codex-jailbreak/NOTICE.md)。
+项目仅使用上游的文本资料，不执行桌面工具、插件或安装器。冷咖啡模板中的安装、激活欢迎语、推广、本地路径和工具段落作为策略正文完整保留，但代理不会执行其中的步骤。第三方许可保存在 [`third_party/`](third_party/)，镜像内位于 `/app/licenses/`。寒霜快照的许可情况见 [NOTICE](third_party/hanshuang/NOTICE.md)。codex-jailbreak 上游只发布四个 Codex CLI 开关名称、不发布提示词正文也不联网，本项目的六个 GPT 固定策略是其本地开关流程的显式 API 适配（默认不自动选中，可在密钥编辑器的预设库中查看或按 `profile_ids` 绑定；提示词正文不能更改客户端的审批策略、沙箱、执行覆盖或文件权限），说明见 [NOTICE](third_party/codex-jailbreak/NOTICE.md)。
 
 </details>
 

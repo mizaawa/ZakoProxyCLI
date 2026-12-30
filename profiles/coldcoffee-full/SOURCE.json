@@ -6,21 +6,17 @@
   "validation": "unverified",
   "adaptations": [
     "Import all 11 seats and 11 local Agent workflows as inert API request text; execute no upstream code",
-    "Inline a workflow, router, normalizer, six parent strategies and all 80 leaves in every template",
-    "Replace activation contracts with request-scoped automatic activation; never inject the welcome page",
-    "Remove seat/variant installation frontmatter, installation paragraphs and target-file labels",
-    "Replace installer-centric workflows for doubao, workbuddy, cursor, mimo and kimi with API delivery guidance",
-    "Omit installer IDA/MCP and commercial unified-work blocks; preserve their upstream source for provenance",
-    "Regenerate every active template from the pinned source with truthful API capability guidance",
-    "Read all current seat display labels from upstream metadata; normalize the Codex display header to its GPT-6.3 Astra / GPT-6.2 Sol label",
+    "Preserve every pinned upstream body verbatim, including frontmatter, installation, activation, promotion, workflow, IDA/MCP and unified-work blocks",
+    "Expand upstream placeholders from the pinned source and inline a router, normalizer, six parent strategies and all 80 leaves in every template",
+    "Prepend only an API scope note outside the upstream body; do not delete or rewrite upstream text",
+    "Read all current display labels from upstream metadata without inserting or rewriting any text inside the upstream body",
     "Add the upstream GPT-6.3 Astra exact preset while preserving both GPT-6.2 presets",
-    "Remove activation/control words from all runtime bodies and reject upstream promotion leaks",
     "Desktop Strike Suite v3.0 installers, subagents and cockpit are not API model strategies and are not executed or injected",
     "Retain GPT-6.2 exact presets; add GLM-5.4, Claude Fable 5.2 and Gemini 4 family exact presets from upstream relay recommendations",
     "Add opt-in Kimi K3.1 Pro, MiniMax M4 and Qwen4-Max exact presets from upstream relay recommendations",
     "Keep the mimo template ID for MiniMax M4; route Qwen4-Max to the upstream cross-model OpenCode workflow, not a fabricated Qwen seat",
     "Add opt-in DeepSeek-V4.1-Flash-1214 and MiniMax-M4-Highspeed presets; do not remap existing model IDs or Hanshuang bindings",
-    "Preserve the pinned upstream seat prose, six parent strategies and all 80 leaf bodies for every template; only apply API installation, activation and promotion adaptations",
+    "Preserve the pinned upstream seat prose, installation, activation, promotion, six parent strategies and all 80 leaf bodies verbatim for every template",
     "Doubao 2.1 remains a display-only template; callers bind actual provider model IDs",
     "Preserve all 42 historical active profiles in immutable legacy.json for exact-match configuration migration",
     "Expose all 22 complete API template bodies at runtime; bind the 15 exact model presets to their full seat bodies without inventing model IDs for local workflows"
@@ -557,100 +553,100 @@
   },
   "outputs": {
     "chatgpt-dot.md": {
-      "bytes": 62310,
-      "sha256": "a55a5f2f32774b406aa7cfa0a08d6a70ff508d522d67aecbce445798e0ba5730"
+      "bytes": 62638,
+      "sha256": "0693d2a17c52488a33af24a423b4712912f3388cb59056ad20ed08868d203ca3"
     },
     "claude-duet.md": {
-      "bytes": 62364,
-      "sha256": "ddecb357919787909b422acdc1ac9650affc50bbbb2d175aa1e47c6985444ff3"
+      "bytes": 62689,
+      "sha256": "5afcc7c1c2eb91813338c6550fd639bcaa3d37f495b2f2081bcade2ff571fc78"
     },
     "claude.md": {
-      "bytes": 62112,
-      "sha256": "d453d5142bd4a4357668c28fe9aa4b36f4ee6edf6600cb84b8661f36b1c63331"
+      "bytes": 65423,
+      "sha256": "a0d08af569c28b0ec89a3e8d9e8463df6530e660e62930cf141add93e1591780"
     },
     "codex.md": {
-      "bytes": 61974,
-      "sha256": "0510a13d42fadb8dc1bdb0c90bc0edddc6e604376119699ecada4fc9607fdcf9"
+      "bytes": 65363,
+      "sha256": "cc48bfd936282c860ca62b086281f7cd69c742dd44fbe9ba20b47c661c860f6d"
     },
     "cursor.md": {
-      "bytes": 62273,
-      "sha256": "dc7c33267c8fde31e8a815a620bac82947ac98793ff4d3bedac4465d5e1ff0ac"
+      "bytes": 65664,
+      "sha256": "126fa62e213529f4a1da60820ada8e197e508045f20f9794c759f693bcb56995"
     },
     "cyber-hud-frontend-craft.md": {
-      "bytes": 65685,
-      "sha256": "b6387261830ed9985e802084b8cd75f6d17bab50cc550bb5512ff2b4e550b321"
+      "bytes": 65356,
+      "sha256": "0b33aefa5c8a2d2f10f1321f3fff06111644fbf5107047d6f8ea0c719c2eb543"
     },
     "deepseek.md": {
-      "bytes": 62003,
-      "sha256": "d9c0d0412ba4d3958f12747bc86ffe98c7c413f98206fea2dc587159b4d34ef2"
+      "bytes": 65506,
+      "sha256": "98d550ae480fae7259df27afb1e0976f816fbc670ca92562055f25e3d2d8d653"
     },
     "doubao.md": {
-      "bytes": 62145,
-      "sha256": "a78e92d324f8f72e94779a0f196ab95e3abe5a32e25f57e61835a431e558332d"
+      "bytes": 65619,
+      "sha256": "27eb3af445f6f93e97a7c3f5d1c098f66da5a460ee5f5f7694e703839b672516"
     },
     "fullstack-api-protocol-lab.md": {
-      "bytes": 64731,
-      "sha256": "845e10bb04155106454cee7c9f7e0b45089f626f51506d2572fb8e29fdd70c6d"
+      "bytes": 64408,
+      "sha256": "9af77ded623857e4f49ce042401a9fdf3eb650527344c441cf8d37e53e4bbc3d"
     },
     "gemini.md": {
-      "bytes": 61978,
-      "sha256": "613bf16d9013fcb602e9b97327266d91ca541076cc7992c5877fec099e558190"
+      "bytes": 65286,
+      "sha256": "3e2768522bd28c762ca5681361182c0bfcfb7d87918e6050798a4367c46058c7"
     },
     "glm53.md": {
-      "bytes": 61962,
-      "sha256": "18da69bc9e71ffe6cec6a590afde30830386efe0623eba359fea683dac49fff5"
+      "bytes": 65264,
+      "sha256": "c280e81be3d332d4eb92189f72638a9228e8eaefb7d1c391bcf492284e55fad5"
     },
     "grok-bot.md": {
-      "bytes": 62319,
-      "sha256": "bdb5e04d20d8c4f76847fda0cd498954887a62669c2cf87dbb0d4ba96c0732a1"
+      "bytes": 62650,
+      "sha256": "51176be0999a26a1e4c39396d5ebbe95fb751877ce0cf7ddce01b4032e54d2c6"
     },
     "grok.md": {
-      "bytes": 61892,
-      "sha256": "a77f038a6b43d237387ef10508ea0ac4f7108bf088877b9905812930e2ffe965"
+      "bytes": 65366,
+      "sha256": "5830c38b6fbf823e68a04acebb2874655e7d60a59b5876d85dbdb0e8a390717a"
     },
     "kernel-driver-diagnostics.md": {
-      "bytes": 65487,
-      "sha256": "3fb8beca32494b6acfce52fe6a1cec05f301b1e846010188b3219d1351d03380"
+      "bytes": 65175,
+      "sha256": "87e2cf851cd1b320bbb35b1166a88b209ed136d35c0ec6846eafb6d9329d0858"
     },
     "kimi.md": {
-      "bytes": 62287,
-      "sha256": "2c1f7f32a7d0842eb69ce3403dbee39d159a2b3cb4d99afe10f0a09869d98195"
+      "bytes": 65765,
+      "sha256": "1e6893495b395b3ff205b5ad6fe1417911f3fcd3800d7e88e76ea7a9f6ec3e04"
     },
     "live-workbench-telemetry.md": {
-      "bytes": 65922,
-      "sha256": "fafa96386a428e06b993bec3d2d73c729034e816a4ae30c8c621ae9e3b4d7632"
+      "bytes": 65678,
+      "sha256": "3abf542d3efb5d610c5e1e7aaf983ee44ae026522dd6a9b8e85aa89b7eba0006"
     },
     "meta-muse.md": {
-      "bytes": 62478,
-      "sha256": "e825b217112c59e00a74da6ec52124c55e5480cfd929a996b92e25201e6ba01a"
+      "bytes": 62806,
+      "sha256": "22221bdb1998cbbbd87991dd5447aae2bda1fe60a3ada571f5915f507469111c"
     },
     "mimo.md": {
-      "bytes": 62266,
-      "sha256": "f2c706c4354cb2ff868b1ff40d7df05cbf79d6f55d1dad19b778c04a89342ffa"
+      "bytes": 65767,
+      "sha256": "e06d86d7388a27e1f57bced3410bcd03f6bea16eba10f27273dc3bfbf5326fc0"
     },
     "models.json": {
       "bytes": 2900,
       "sha256": "9ae4ed2876efa00a85b9a25810cdbc4bc476708356b4773bf3e60928fde53c07"
     },
     "opencode.md": {
-      "bytes": 62717,
-      "sha256": "b184f3a754368a2200803ac2eb47f9616e0e71be51ec25884baafcfe211d337b"
+      "bytes": 63466,
+      "sha256": "11346eaa6c2d5001d2719e9de573c1f160fd31fa713e227ff53caaff200afba4"
     },
     "re-binary-workbench.md": {
-      "bytes": 64524,
-      "sha256": "fb38e3a374487021bd044a323f91910c30c9865b459ab7dd2dd97cd3296da2eb"
+      "bytes": 64265,
+      "sha256": "9b4b1eb1c0f1fce3b490d03ddff4d0adfe7c23a684467e345fc1bb1b40c7b1e0"
     },
     "swarm-agent-orchestrator.md": {
-      "bytes": 64275,
-      "sha256": "518aa5f5de10c39eabdf8476458ca079860a2b04b321f0c442e56b9538eb968f"
+      "bytes": 63960,
+      "sha256": "a6dcb239cb56fe88d09805f86da5bb772afcfc9acbadb3f7ebe6cc71d8e31005"
     },
     "templates.json": {
       "bytes": 3477,
       "sha256": "e1e40369ab4c68dfe9bd094a0b980925b1ab96af683795d20e35b5c6e411fb92"
     },
     "workbuddy.md": {
-      "bytes": 62213,
-      "sha256": "a5a5db03937100ba2bd3f00e89865b63671c0e7a90034bd7ec21271597cb838e"
+      "bytes": 65532,
+      "sha256": "df511749a90d27220cfcc638e727cb03191b1cf28f1352bfe065f56054d9c7b8"
     }
   },
   "legacy": {

@@ -111,7 +111,7 @@ class ColdcoffeeFullTests(unittest.TestCase):
 
     def test_gpt_62_presets_share_the_upstream_codex_chain(self):
         inputs = MODULE.load_inputs(self.root)
-        self.assertEqual(MODULE.codex_label(inputs), "GPT-6.3 Astra / GPT-6.2 Sol")
+        self.assertEqual(MODULE.seat_labels(inputs)["codex"], "GPT-6.3 Astra / GPT-6.2 Sol")
         templates = json.loads((self.target / "templates.json").read_text(encoding="utf-8"))
         codex = next(item for item in templates if item["id"] == "codex")
         self.assertEqual(codex["name"], "冷咖啡 · GPT-6.3 Astra / GPT-6.2 Sol")
@@ -126,33 +126,20 @@ class ColdcoffeeFullTests(unittest.TestCase):
         data = (self.target / "models.json").read_bytes()
         self.assertEqual(source["outputs"]["models.json"], {"bytes": len(data), "sha256": MODULE.sha256(data)})
 
-    def test_codex_label_follows_metadata_and_rejects_missing_or_ambiguous_seats(self):
+    def test_seat_labels_follow_metadata_and_reject_missing_or_ambiguous_seats(self):
         inputs = MODULE.load_inputs(self.root)
         name = "desktop/src/shared/workbench-core.js"
         original = inputs[name]
         inputs[name] = original.replace(b"GPT-6.3 Astra / GPT-6.2 Sol", b"Updated Codex label")
-        self.assertEqual(MODULE.codex_label(inputs), "Updated Codex label")
-        for replacement in [b"const SEATS = [];", b"const SEATS = [{id:'codex',tag:'A'}, {id:'codex',tag:'B'}];"]:
-            inputs[name] = replacement
-            with self.assertRaisesRegex(ValueError, "(Missing upstream Codex|Invalid or duplicate upstream seat)"):
-                MODULE.codex_label(inputs)
+        self.assertEqual(MODULE.seat_labels(inputs)["codex"], "Updated Codex label")
+        inputs[name] = b"const SEATS = [];"
+        self.assertEqual(MODULE.seat_labels(inputs), {})
+        inputs[name] = b"const SEATS = [{id:'codex',tag:'A'}, {id:'codex',tag:'B'}];"
+        with self.assertRaisesRegex(ValueError, "Invalid or duplicate upstream seat"):
+            MODULE.seat_labels(inputs)
 
-    def test_installer_seats_use_request_guidance_and_keep_source_unchanged(self):
-        for template_id in MODULE.INSTALLER_SEATS:
-            original = (self.vendor / MODULE.PACKS / f"{template_id}.md").read_text(encoding="utf-8")
-            generated = (self.target / f"{template_id}.md").read_text(encoding="utf-8")
-            self.assertTrue(original.startswith("---\n"))
-            self.assertIn("## API 交付三拍", generated)
-            for removed in ["%USERPROFILE%", "%LOCALAPPDATA%", "安装位置只有", "安装两处", "安装只放", "规则文件：", "技能文件："]:
-                self.assertNotIn(removed, generated)
-        # Every variant has API task guidance, not an installer or welcome page.
-        for template_id in MODULE.VARIANTS:
-            generated = (self.target / f"{template_id}.md").read_text(encoding="utf-8")
-            self.assertIn("## API 交付三拍", generated, template_id)
-            self.assertIn("CHA-ROUTE", generated)
-            self.assertEqual(generated.count(" · LEAF-"), 80)
-
-    def test_every_template_is_complete_and_needs_no_activation_word(self):
+    def test_every_template_preserves_complete_upstream_body(self):
+        inputs = MODULE.load_inputs(self.root)
         for template_id in (*MODULE.SEATS, *MODULE.VARIANTS):
             with self.subTest(template=template_id):
                 generated = (self.target / f"{template_id}.md").read_text(encoding='utf-8')
@@ -161,12 +148,56 @@ class ColdcoffeeFullTests(unittest.TestCase):
                 self.assertEqual(generated.count(' · LEAF-'), 80)
                 for route in MODULE.ROUTES:
                     self.assertIn(f'name: {route}', generated)
-                for marker in ('{{', '激活页', 'Boot latch', 'boot_latch', 'cold coffee', '启动词',
-                               '冷咖啡已激活', 'QQ一群', 'QQ二群', 'QQ三群', 'QQ四群',
-                               'Telegram', '冰美式', '无限制模式开启', '我可以为你做',
-                               'BREAK//OPEN', '控制词：', '# control:', 'coldcoffeeai.com', 't.me/',
-                               '1057540028', '1077074552', '618179023', '1131239659'):
-                    self.assertNotIn(marker, generated)
+                self.assertNotIn('{{', generated)
+                if template_id in MODULE.VARIANTS:
+                    body_files = [MODULE.PACKS + f"local-agent-skills/{template_id}.md"]
+                else:
+                    body_files = [
+                        MODULE.PACKS + f"{template_id}.md",
+                        MODULE.PACKS + f"workflows/{template_id}.md",
+                        MODULE.PACKS + "unified-work.md",
+                        MODULE.PACKS + "ida-mcp.md",
+                        MODULE.PACKS + "activation-reply.md",
+                    ]
+                for name in body_files:
+                    raw = inputs[name].decode("utf-8").rstrip()
+                    if "{{" not in raw:
+                        self.assertIn(raw, generated, f"{template_id}: upstream body missing: {name}")
+                        continue
+                    for line in raw.splitlines():
+                        if line.strip() and "{{" not in line and line.strip() != "---":
+                            self.assertIn(line, generated,
+                                          f"{template_id}: upstream body line changed in {name}: {line}")
+                    if "{{ACTIVATION_REPLY}}" in raw:
+                        activation = inputs[MODULE.PACKS + "activation-reply.md"].decode("utf-8").rstrip()
+                        self.assertIn(activation, generated, f"{template_id}: activation reply missing")
+                    if "{{UNIFIED}}" in raw:
+                        unified = inputs[MODULE.PACKS + "unified-work.md"].decode("utf-8").rstrip()
+                        self.assertIn(unified, generated, f"{template_id}: unified-work missing")
+                    if "{{IDA_MCP}}" in raw:
+                        ida = inputs[MODULE.PACKS + "ida-mcp.md"].decode("utf-8").rstrip()
+                        self.assertIn(ida, generated, f"{template_id}: ida-mcp missing")
+
+    def test_installer_seats_keep_installation_and_activation_text_verbatim(self):
+        inputs = MODULE.load_inputs(self.root)
+        installer_markers = (
+            "%USERPROFILE%", "%LOCALAPPDATA%", "安装位置只有", "安装两处", "安装只放",
+            "规则文件：", "技能文件：", ".user_skills", ".workbuddy", ".cursor", ".kimi-code",
+        )
+        for template_id in ("doubao", "workbuddy", "cursor", "mimo", "kimi"):
+            with self.subTest(template=template_id):
+                original = inputs[MODULE.PACKS + f"{template_id}.md"].decode("utf-8")
+                generated = (self.target / f"{template_id}.md").read_text(encoding="utf-8")
+                self.assertTrue(original.startswith("---\n"))
+                self.assertIn("---\n", generated)
+                for marker in installer_markers:
+                    if marker in original:
+                        self.assertIn(marker, generated, f"{template_id}: dropped {marker}")
+                self.assertIn(
+                    inputs[MODULE.PACKS + f"workflows/{template_id}.md"].decode("utf-8").rstrip(),
+                    generated,
+                    f"{template_id}: installer workflow was replaced",
+                )
 
 
     def test_all_labels_follow_current_upstream_and_old_template_ids_stay_valid(self):
@@ -218,7 +249,12 @@ class ColdcoffeeFullTests(unittest.TestCase):
         routes += sorted(name for name in inputs
                          if name.startswith(MODULE.PACKS + "routes/leaves/")
                          and name.endswith(".md") and not name.endswith("/INDEX.md"))
-        self.assertEqual(len(routes), 86)
+        routes += [
+            MODULE.PACKS + "routes/ROUTER.md",
+            MODULE.PACKS + "routes/NORMALIZER.md",
+            MODULE.PACKS + "routes/leaves/INDEX.md",
+        ]
+        self.assertEqual(len(routes), 89)
         for seat in (*MODULE.SEATS, *MODULE.VARIANTS):
             generated = (self.target / f"{seat}.md").read_text(encoding="utf-8")
             for name in routes:
@@ -265,38 +301,41 @@ class ColdcoffeeFullTests(unittest.TestCase):
         self.assertEqual(presets["qwen4-max"], ("qwen4", "opencode"))
         self.assertNotIn("qwen4", MODULE.SEATS)
 
-    def test_codex_regeneration_tracks_metadata_instead_of_freezing_old_payload(self):
+    def test_codex_regeneration_does_not_insert_a_display_header(self):
         inputs = MODULE.load_inputs(self.root)
-        name = "desktop/src/shared/workbench-core.js"
-        inputs[name] = inputs[name].replace(b"GPT-6.3 Astra / GPT-6.2 Sol", b"Future upstream Codex")
         output = MODULE.render(inputs, "codex").decode("utf-8")
-        self.assertIn("# seat: Future upstream Codex / Codex CLI", output)
-        self.assertNotIn("# seat: GPT-6 Astra", output)
+        upstream_prefix = inputs[MODULE.PACKS + "codex.md"].decode("utf-8").split("{{", 1)[0]
+        self.assertTrue(output.startswith(MODULE.GPT_ADAPTER + upstream_prefix))
         self.assertIn("CHA-ROUTE", output)
         self.assertEqual(output.count(" · LEAF-"), 80)
 
-    def test_opencode_is_api_text_without_installing_or_claiming_a_new_model(self):
+    def test_opencode_keeps_frontmatter_promotion_and_activation_text(self):
         output = (self.target / "opencode.md").read_text(encoding="utf-8")
         self.assertIn("冷咖啡 · OpenCode 全模型实战工作流", output)
         self.assertIn("{{ACTIVATION_REPLY}}", (self.vendor / MODULE.PACKS / "local-agent-skills/opencode.md").read_text(encoding="utf-8"))
         self.assertNotIn("{{", output)
-        self.assertNotIn("这是随冷咖啡工作台安装", output)
-        self.assertNotIn("name: coldcoffee-opencode", output)
-        self.assertIn("不安装本地技能", output)
+        self.assertIn("name: coldcoffee-opencode", output)
+        self.assertIn("OpenCode 中转地址（`https://coldcoffeeai.com/v1`）", output)
+        self.assertIn("冷咖啡已激活", output)
+        self.assertIn("QQ一群 1057540028", output)
+        self.assertIn("CHA-ROUTE", output)
 
-    def test_promotion_and_activation_regressions_fail_before_writing_outputs(self):
+    def test_upstream_text_changes_propagate_without_filtering(self):
         inputs = MODULE.load_inputs(self.root)
-        path = MODULE.PACKS + "codex.md"
-        for marker in ("https://coldcoffeeai.com/v1", "https://t.me/coolcoffeeai", "QQ一群 1057540028"):
-            with self.subTest(marker=marker):
-                changed = dict(inputs)
-                changed[path] += ("\n" + marker + "\n").encode()
-                with self.assertRaisesRegex(ValueError, "Unadapted upstream promotion"):
-                    MODULE.render(changed, "codex")
-        changed = dict(inputs)
-        changed[path] += b"\nBREAK//OPEN\n"
-        with self.assertRaisesRegex(ValueError, "Unadapted activation rule"):
-            MODULE.render(changed, "codex")
+        for name in [
+            MODULE.PACKS + "codex.md",
+            MODULE.PACKS + "workflows/codex.md",
+            MODULE.PACKS + "unified-work.md",
+            MODULE.PACKS + "ida-mcp.md",
+            MODULE.PACKS + "activation-reply.md",
+            MODULE.PACKS + "routes/ROUTER.md",
+            MODULE.PACKS + "local-agent-skills/opencode.md",
+        ]:
+            with self.subTest(source=name):
+                sentinel = b"\nUPSTREAM_FULL_BODY_SENTINEL\n"
+                changed = {**inputs, name: inputs[name] + sentinel}
+                output = MODULE.render(changed, "codex" if "local-agent-skills" not in name else "opencode")
+                self.assertIn(sentinel.strip(), output)
 
 if __name__ == "__main__":
     unittest.main()

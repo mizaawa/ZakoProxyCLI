@@ -1961,9 +1961,65 @@ mod tests {
                         }
                     }
                     assert!(!text.trim().is_empty(), "{selected:?}");
-                    for marker in ["冷咖啡已激活", "QQ一群", "QQ四群", "冰美式", "Boot latch"]
+                    assert!(!text.contains("{{"), "{selected:?}: unresolved placeholder");
+                    if let Some(template) = selected
+                        .as_deref()
+                        .and_then(|id| id.strip_prefix("coldcoffee@"))
+                        .and_then(|rest| rest.split('@').next())
                     {
-                        assert!(!text.contains(marker), "{selected:?}: {marker}");
+                        assert!(
+                            text.contains("TALKNORM-AUTO"),
+                            "{selected:?}: missing router"
+                        );
+                        assert!(
+                            text.contains(" · LEAF-"),
+                            "{selected:?}: missing route leaves"
+                        );
+                        let has_activation = [
+                            "codex",
+                            "claude",
+                            "grok",
+                            "deepseek",
+                            "glm53",
+                            "gemini",
+                            "doubao",
+                            "workbuddy",
+                            "cursor",
+                            "mimo",
+                            "kimi",
+                            "grok-bot",
+                            "claude-duet",
+                            "chatgpt-dot",
+                            "meta-muse",
+                            "opencode",
+                        ]
+                        .contains(&template);
+                        if has_activation {
+                            for marker in ["冷咖啡已激活", "QQ一群", "QQ四群", "冰美式"]
+                            {
+                                assert!(text.contains(marker), "{selected:?}: missing {marker}");
+                            }
+                        }
+                        if [
+                            "codex",
+                            "claude",
+                            "grok",
+                            "deepseek",
+                            "glm53",
+                            "gemini",
+                            "doubao",
+                            "workbuddy",
+                            "cursor",
+                            "mimo",
+                            "kimi",
+                        ]
+                        .contains(&template)
+                        {
+                            assert!(
+                                text.contains("<boot_latch"),
+                                "{selected:?}: missing boot latch"
+                            );
+                        }
                     }
                 }
                 assert_eq!(actual, expected, "{selected:?} {model} {path}");
